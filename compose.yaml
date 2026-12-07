@@ -1,0 +1,62 @@
+# Environment DEVELOPMENT. Jalankan: docker compose up -d
+#
+# MySQL tidak dijalankan di sini: aplikasi memakai container "database-mysql" milik stack bersama
+# (jaringan "database-network"). Nyalakan stack itu lebih dulu.
+#
+# Variabel DB_* sengaja tidak dimasukkan ke "environment" milik container aplikasi.
+# Environment variable asli mengalahkan phpunit.xml, sehingga test bisa menimpa database development.
+# Laravel membacanya langsung dari file .env yang ikut ter-mount.
+name: contribo-dev
+
+x-app: &app
+  image: contribo-api:dev
+  volumes:
+    - .:/var/www/html
+    # Named volume: autoload dari bind mount Windows sangat lambat.
+    - vendor:/var/www/html/vendor
+  networks:
+    - database
+
+services:
+  app:
+    <<: *app
+    build:
+      context: .
+      dockerfile: docker/dev/Dockerfile
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:80"
+    # Dinyatakan sehat setelah dependency terpasang dan Apache melayani request.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-H", "Accept: application/json", "http://127.0.0.1/up"]
+      interval: 5s
+      timeout: 10s
+      retries: 60
+
+  # Pengganti cPanel Cron Job di produksi.
+  scheduler:
+    <<: *app
+    # Lewati entrypoint dan pakai user yang sama dengan Apache agar file log bisa ditulis bersama.
+    entrypoint: []
+    user: www-data
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  queue:
+    <<: *app
+    entrypoint: []
+    user: www-data
+    command: ["php", "artisan", "queue:listen", "--tries=3"]
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  vendor:
+
+networks:
+  database:
+    external: true
+    name: database-network

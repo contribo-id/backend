@@ -1,0 +1,95 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Issue;
+use App\Models\Project;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class CatalogTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_daftar_project_bisa_difilter_dan_dicari(): void
+    {
+        $match = Project::factory()->create(['title' => 'Kasir Kampus', 'category' => 'tools']);
+        $match->tags()->create(['name' => 'laravel']);
+        Issue::factory()->for($match)->create(['is_good_first' => true]);
+        Project::factory()->create(['category' => 'web']);
+        Project::factory()->create(['is_active' => false, 'category' => 'tools']);
+
+        $this->getJson('/api/v1/projects?category=tools&tags[]=Laravel&good_first_issue=1&q=kasir')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.tech_stack.0', 'laravel')
+            ->assertJsonPath('data.0.good_first_issue_count', 1)
+            ->assertJsonPath('data.0.links.contributing', null);
+    }
+
+    public function test_detail_project_memuat_panduan_dan_mentor(): void
+    {
+        $project = Project::factory()->create(['chat_platform' => 'discord', 'chat_url' => 'https://discord.gg/x']);
+        $project->maintainers()->attach(User::factory()->create(), ['office_hours' => 'Sabtu 10.00']);
+
+        $this->getJson("/api/v1/projects/{$project->slug}")
+            ->assertOk()
+            ->assertJsonCount(5, 'data.contribution_steps')
+            ->assertJsonPath('data.chat.platform', 'discord')
+            ->assertJsonPath('data.maintainers.0.office_hours', 'Sabtu 10.00');
+    }
+
+    public function test_project_nonaktif_tidak_terlihat(): void
+    {
+        $project = Project::factory()->create(['is_active' => false]);
+
+        $this->getJson("/api/v1/projects/{$project->slug}")->assertNotFound()->assertJsonPath('code', 'not_found');
+    }
+
+    public function test_katalog_issue_tidak_melebihi_lima_query(): void
+    {
+        Issue::factory()->count(10)->create();
+        DB::enableQueryLog();
+
+        $this->getJson('/api/v1/issues')->assertOk()->assertJsonCount(10, 'data');
+
+        $this->assertLessThanOrEqual(5, count(DB::getQueryLog()));
+    }
+
+    public function test_satu_issue_hanya_bisa_diklaim_satu_orang(): void
+    {
+        $issue = Issue::factory()->create();
+
+        $this->actingAs(User::factory()->onboarded()->create())
+            ->postJson("/api/v1/issues/{$issue->id}/claim")->assertCreated();
+        $this->actingAs(User::factory()->onboarded()->create())
+            ->postJson("/api/v1/issues/{$issue->id}/claim")->assertStatus(409)->assertJsonPath('code', 'issue_already_claimed');
+    }
+
+    public function test_klaim_dibatasi_dua_dan_butuh_onboarding(): void
+    {
+        $user = User::factory()->onboarded()->create();
+        [$a, $b, $c] = Issue::factory()->count(3)->create();
+
+        $this->actingAs($user)->postJson("/api/v1/issues/{$a->id}/claim")->assertCreated();
+        $this->actingAs($user)->postJson("/api/v1/issues/{$b->id}/claim")->assertCreated();
+        $this->actingAs($user)->postJson("/api/v1/issues/{$c->id}/claim")->assertJsonPath('code', 'claim_limit_reached');
+
+        $this->actingAs(User::factory()->create())
+            ->postJson("/api/v1/issues/{$c->id}/claim")->assertForbidden()->assertJsonPath('code', 'consent_required');
+    }
+
+    public function test_follow_dan_checklist(): void
+    {
+        $user = User::factory()->onboarded()->create();
+        $project = Project::factory()->create();
+
+        $this->actingAs($user)->putJson("/api/v1/projects/{$project->slug}/follow")->assertNoContent();
+        $this->actingAs($user)->getJson("/api/v1/projects/{$project->slug}")->assertJsonPath('data.is_following', true);
+        $this->actingAs($user)->putJson("/api/v1/projects/{$project->slug}/checklist", ['completed_steps' => [0, 1]])->assertOk();
+        $this->actingAs($user)->getJson("/api/v1/projects/{$project->slug}/checklist")
+            ->assertJsonPath('data.1.done', true)->assertJsonPath('data.2.done', false);
+    }
+}

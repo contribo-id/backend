@@ -1,0 +1,634 @@
+[
+  {
+    "id": "readme-spacing-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "README.md",
+        "patch": "@@ -1 +1 @@\n-# Demo  App\n+# Demo App"
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "whitespace_only",
+      "trivial_docs",
+      "tiny_change",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "indent-js-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/a.js",
+        "patch": "@@ -1 +1 @@\n-  return a;\n+    return a;"
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "whitespace_only",
+      "tiny_change",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "blank-lines-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/a.js",
+        "patch": "@@ -1 +1 @@\n+\n+\n+"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "whitespace_only",
+      "tiny_change"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "trailing-space-01",
+    "area": "tools",
+    "files": [
+      {
+        "filename": "main.py",
+        "patch": "@@ -1 +1 @@\n-import os   \n-import sys  \n+import os\n+import sys"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "whitespace_only",
+      "tiny_change"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "reformat-big-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/b.ts",
+        "patch": "@@ -1 +1 @@\n-const x = 1;\n-const x = 1;\n-const x = 1;\n-const x = 1;\n-const x = 1;\n-const x = 1;\n+  const x = 1;\n+  const x = 1;\n+  const x = 1;\n+  const x = 1;\n+  const x = 1;\n+  const x = 1;"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "whitespace_only"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "typo-readme-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "README.md",
+        "patch": "@@ -1 +1 @@\n-Cara memasnag\n+Cara memasang"
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "trivial_docs",
+      "tiny_change",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "typo-docs-02",
+    "area": "devops",
+    "files": [
+      {
+        "filename": "docs/setup.md",
+        "patch": "@@ -1 +1 @@\n-Jalankan sever\n+Jalankan server"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "trivial_docs",
+      "tiny_change"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "docs-badge-01",
+    "area": "tools",
+    "files": [
+      {
+        "filename": "README.md",
+        "patch": "@@ -1 +1 @@\n+![build](badge.svg)"
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "trivial_docs",
+      "tiny_change",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "docs-guide-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "docs/guide.md",
+        "patch": "@@ -1 +1 @@\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Pastikan Node versi terbaru sudah terpasang di komputer\n+Salin berkas contoh konfigurasi\n+Jalankan perintah instalasi\n+Buka alamat lokal di browser"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "docs-translate-01",
+    "area": "uiux",
+    "files": [
+      {
+        "filename": "CONTRIBUTING.md",
+        "patch": "@@ -1 +1 @@\n-This guide explains how to contribute\n-This guide explains how to contribute\n-This guide explains how to contribute\n-This guide explains how to contribute\n-This guide explains how to contribute\n-This guide explains how to contribute\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "lockfile-npm-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "package-lock.json",
+        "patch": "@@ -1 +1 @@\n+\"version\": \"2.0.1\",\n+\"version\": \"2.0.1\",\n+\"version\": \"2.0.1\",\n+\"version\": \"2.0.1\",\n+\"version\": \"2.0.1\",\n+\"version\": \"2.0.1\",\n+\"version\": \"2.0.1\",\n+\"version\": \"2.0.1\","
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "generated_only",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "lockfile-composer-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "composer.lock",
+        "patch": "@@ -1 +1 @@\n+\"reference\": \"abc\"\n+\"reference\": \"abc\"\n+\"reference\": \"abc\"\n+\"reference\": \"abc\"\n+\"reference\": \"abc\"\n+\"reference\": \"abc\""
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "generated_only"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "dist-build-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "dist/app.js",
+        "patch": "@@ -1 +1 @@\n+var a=1;\n+var a=1;\n+var a=1;\n+var a=1;\n+var a=1;\n+var a=1;\n+var a=1;\n+var a=1;\n+var a=1;\n+var a=1;"
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "generated_only",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "minified-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "public/site.min.css",
+        "patch": "@@ -1 +1 @@\n+a{color:red}"
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "generated_only",
+      "tiny_change",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "vendor-dump-01",
+    "area": "tools",
+    "files": [
+      {
+        "filename": "vendor/lib/x.php",
+        "patch": "@@ -1 +1 @@\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php\n+<?php",
+        "additions": 3500
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "generated_only",
+      "bulk_import",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "offbyone-01",
+    "area": "tools",
+    "files": [
+      {
+        "filename": "src/page.py",
+        "patch": "@@ -1 +1 @@\n-for i in range(n - 1):\n+for i in range(n):"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "tiny_change"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "null-check-01",
+    "area": "mobile",
+    "files": [
+      {
+        "filename": "lib/user.dart",
+        "patch": "@@ -1 +1 @@\n-return user.name;\n+return user?.name ?? \"\";"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "tiny_change"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "config-timeout-01",
+    "area": "devops",
+    "files": [
+      {
+        "filename": "deploy.yml",
+        "patch": "@@ -1 +1 @@\n-timeout: 6\n+timeout: 60"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "tiny_change"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "sql-index-01",
+    "area": "data-ai",
+    "files": [
+      {
+        "filename": "schema.sql",
+        "patch": "@@ -1 +1 @@\n+CREATE INDEX idx_user ON orders(user_id);"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "tiny_change"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "security-escape-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "app/View.php",
+        "patch": "@@ -1 +1 @@\n-echo $name;\n+echo e($name);"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "tiny_change"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "validation-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/validate.js",
+        "patch": "@@ -1 +1 @@\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "validation-test-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/validate.js",
+        "patch": "@@ -1 +1 @@\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      },
+      {
+        "filename": "tests/validate.test.js",
+        "patch": "@@ -1 +1 @@\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "mobile-screen-01",
+    "area": "mobile",
+    "files": [
+      {
+        "filename": "lib/profile.dart",
+        "patch": "@@ -1 +1 @@\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "data-pipeline-01",
+    "area": "data-ai",
+    "files": [
+      {
+        "filename": "pipeline/clean.py",
+        "patch": "@@ -1 +1 @@\n-pass\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "notebook-01",
+    "area": "data-ai",
+    "files": [
+      {
+        "filename": "notebooks/eda.ipynb",
+        "patch": "@@ -1 +1 @@\n+\"cell_type\": \"code\",\n+\"source\": [\n+\"df.describe()\"\n+]\n+}"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "ci-workflow-01",
+    "area": "devops",
+    "files": [
+      {
+        "filename": ".github/workflows/test.yml",
+        "patch": "@@ -1 +1 @@\n+name: test\n+on: pull_request\n+jobs:\n+  test:\n+    runs-on: ubuntu-latest"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "dockerfile-01",
+    "area": "devops",
+    "files": [
+      {
+        "filename": "Dockerfile",
+        "patch": "@@ -1 +1 @@\n+FROM php:8.3\n+WORKDIR /app\n+COPY . .\n+RUN composer install\n+CMD [\"php\"]"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "css-darkmode-01",
+    "area": "uiux",
+    "files": [
+      {
+        "filename": "src/theme.css",
+        "patch": "@@ -1 +1 @@\n+:root {\n+  --bg: #fff;\n+}\n+[data-dark] {\n+  --bg: #111;\n+}"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "refactor-01",
+    "area": "tools",
+    "files": [
+      {
+        "filename": "src/core.go",
+        "patch": "@@ -1 +1 @@\n-function validate(input) {\n-  if (!input.email) {\n-    throw new Error('Email wajib');\n-  panic()\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "feature-no-issue-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/search.ts",
+        "patch": "@@ -1 +1 @@\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "code-and-docs-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/api.js",
+        "patch": "@@ -1 +1 @@\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      },
+      {
+        "filename": "README.md",
+        "patch": "@@ -1 +1 @@\n+Endpoint baru"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "code-and-lock-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/api.js",
+        "patch": "@@ -1 +1 @@\n+function validate(input) {\n+  if (!input.email) {\n+    throw new Error('Email wajib');\n+  }\n+  return true;\n+}"
+      },
+      {
+        "filename": "package-lock.json",
+        "patch": "@@ -1 +1 @@\n+\"a\": 1\n+\"a\": 1\n+\"a\": 1"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "bulk-dataset-01",
+    "area": "data-ai",
+    "files": [
+      {
+        "filename": "data/cities.csv",
+        "patch": "@@ -1 +1 @@\n+id,name\n+id,name\n+id,name\n+id,name\n+id,name\n+id,name\n+id,name\n+id,name\n+id,name\n+id,name",
+        "additions": 5000
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "bulk_import",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "bulk-template-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/template.html",
+        "patch": "@@ -1 +1 @@\n+<div></div>\n+<div></div>\n+<div></div>\n+<div></div>\n+<div></div>\n+<div></div>\n+<div></div>\n+<div></div>\n+<div></div>\n+<div></div>",
+        "additions": 2400
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "bulk_import",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "bulk-boundary-01",
+    "area": "web",
+    "files": [
+      {
+        "filename": "src/gen.ts",
+        "patch": "@@ -1 +1 @@\n+export const a = 1;\n+export const a = 1;\n+export const a = 1;\n+export const a = 1;\n+export const a = 1;\n+export const a = 1;\n+export const a = 1;\n+export const a = 1;\n+export const a = 1;\n+export const a = 1;",
+        "additions": 2000
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "design-export-01",
+    "area": "uiux",
+    "files": [
+      {
+        "filename": "design/home.png",
+        "additions": 0,
+        "deletions": 0
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "binary_only"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "design-figma-01",
+    "area": "uiux",
+    "files": [
+      {
+        "filename": "design/app.fig",
+        "additions": 0,
+        "deletions": 0
+      },
+      {
+        "filename": "design/icon.png",
+        "additions": 0,
+        "deletions": 0
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [
+      "binary_only"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "logo-update-01",
+    "area": "uiux",
+    "files": [
+      {
+        "filename": "public/logo.webp",
+        "additions": 0,
+        "deletions": 0
+      }
+    ],
+    "linked_issue": false,
+    "expected_flags": [
+      "binary_only",
+      "no_linked_issue"
+    ],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "design-with-notes-01",
+    "area": "uiux",
+    "files": [
+      {
+        "filename": "design/flow.png",
+        "additions": 0,
+        "deletions": 0
+      },
+      {
+        "filename": "design/NOTES.md",
+        "patch": "@@ -1 +1 @@\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu\n+Panduan ini menjelaskan langkah memasang aplikasi, menjalankan test, dan mengirim pull request pertama kamu"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "large-diff-without-patch-01",
+    "area": "tools",
+    "files": [
+      {
+        "filename": "src/big.sql",
+        "additions": 900,
+        "deletions": 10
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  },
+  {
+    "id": "deletion-cleanup-01",
+    "area": "tools",
+    "files": [
+      {
+        "filename": "src/legacy.js",
+        "patch": "@@ -1 +1 @@\n-function validate(input) {\n-  if (!input.email) {\n-    throw new Error('Email wajib');\n-  }\n-  return true;\n-}\n-function validate(input) {\n-  if (!input.email) {\n-    throw new Error('Email wajib');\n-  }\n-  return true;\n-}"
+      }
+    ],
+    "linked_issue": true,
+    "expected_flags": [],
+    "expected_verification": "pending"
+  }
+]
