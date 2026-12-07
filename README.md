@@ -90,6 +90,8 @@ docker compose exec app php artisan github:sync nama-slug
 
 Tanpa `GITHUB_API_TOKEN`, GitHub membatasi 60 request per jam. Webhook membutuhkan API yang punya alamat publik dan `GITHUB_WEBHOOK_SECRET`.
 
+Swagger UI: <http://localhost:8000/docs> (hanya development). Untuk menguji dengan Postman, lihat [docs/06-TESTING-POSTMAN.md](docs/06-TESTING-POSTMAN.md).
+
 ## Production (container)
 
 > Hosting AnymHost yang dipakai sekarang **tidak menjalankan Docker**. Setup ini untuk VPS nanti, atau untuk menguji build production di lokal. Deploy ke cPanel dijelaskan di [docs/02](docs/02-DATA-AND-ARCHITECTURE.md).

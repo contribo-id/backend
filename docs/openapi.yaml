@@ -1,0 +1,2282 @@
+openapi: "3.0.3"
+info:
+  title: "contribo API"
+  version: "1.0.0"
+  description: "Panduan pemakaian dan login: docs/06-TESTING-POSTMAN.md. Autentikasi memakai cookie sesi Sanctum."
+servers:
+  - url: "http://localhost:8000"
+    description: "Development"
+  - url: "https://api.contribo.id"
+    description: "Production"
+tags:
+  - name: "Sistem dan autentikasi"
+  - name: "Akun"
+  - name: "Katalog"
+  - name: "Portofolio dan metrik"
+  - name: "Forum"
+  - name: "Kanban"
+  - name: "Belajar dan moderasi"
+  - name: "Maintainer"
+  - name: "Admin"
+security:
+  - sessionCookie: []
+paths:
+  "/sanctum/csrf-cookie":
+    get:
+      tags:
+        - "Sistem dan autentikasi"
+      summary: "Ambil cookie CSRF"
+      security: []
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+  "/auth/github/redirect":
+    get:
+      tags:
+        - "Sistem dan autentikasi"
+      summary: "Mulai login GitHub (buka di browser, bukan Postman)"
+      security: []
+      responses:
+        "302":
+          description: "Redirect"
+  "/auth/github/callback":
+    get:
+      tags:
+        - "Sistem dan autentikasi"
+      summary: "Callback OAuth (dipanggil GitHub)"
+      security: []
+      responses:
+        "302":
+          description: "Redirect"
+  "/logout":
+    post:
+      tags:
+        - "Sistem dan autentikasi"
+      summary: "Keluar"
+      description: "Perlu login."
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+  "/api/v1/health":
+    get:
+      tags:
+        - "Sistem dan autentikasi"
+      summary: "Status aplikasi"
+      description: "503 bila database, scheduler, atau queue bermasalah."
+      security: []
+      responses:
+        "200":
+          description: "Berhasil"
+  "/api/v1/webhooks/github":
+    post:
+      tags:
+        - "Sistem dan autentikasi"
+      summary: "Webhook GitHub"
+      description: "Bertanda tangan HMAC; lihat panduan. Header: X-GitHub-Event, X-GitHub-Delivery, X-Hub-Signature-256."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                action:
+                  type: "string"
+                repository:
+                  type: "object"
+                issue:
+                  type: "object"
+            example:
+              action: "opened"
+              repository:
+                id: 1486967322
+                full_name: "contribo-id/backend"
+              issue:
+                id: 999001
+                number: 99
+                title: "Issue dari Postman"
+                state: "open"
+                labels:
+                  - name: "good first issue"
+                created_at: "2026-12-07T10:00:00Z"
+                updated_at: "2026-12-07T10:00:00Z"
+      responses:
+        "202":
+          description: "Diterima"
+        "400":
+          "$ref": "#/components/responses/E400"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "413":
+          "$ref": "#/components/responses/E413"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "503":
+          "$ref": "#/components/responses/E503"
+      parameters:
+        - name: "X-GitHub-Event"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+          example: "issues"
+        - name: "X-GitHub-Delivery"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "{{$guid}}"
+        - name: "X-Hub-Signature-256"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+          example: "sha256=diisi-oleh-script"
+  "/api/v1/me":
+    get:
+      tags:
+        - "Akun"
+      summary: "Profil sendiri"
+      description: "Perlu login."
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+    patch:
+      tags:
+        - "Akun"
+      summary: "Onboarding dan ubah profil"
+      description: "Perlu login."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                consent:
+                  type: "boolean"
+                areas:
+                  type: "array"
+                  items:
+                    type: "string"
+                    enum:
+                      - "web"
+                      - "mobile"
+                      - "uiux"
+                      - "data-ai"
+                      - "devops"
+                      - "tools"
+                  minItems: 1
+                  maxItems: 2
+                level:
+                  type: "string"
+                  enum:
+                    - "beginner"
+                    - "intermediate"
+                    - "advanced"
+                profile_public:
+                  type: "boolean"
+                cv_url:
+                  type: "string"
+                  format: "uri"
+            example:
+              consent: true
+              areas:
+                - "web"
+              level: "beginner"
+              profile_public: true
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+    delete:
+      tags:
+        - "Akun"
+      summary: "Hapus akun"
+      description: "Perlu login. MENGHAPUS AKUN PERMANEN. confirm_login harus sama dengan username GitHub."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                confirm_login:
+                  type: "string"
+              required:
+                - "confirm_login"
+            example:
+              confirm_login: "ISI-USERNAME-UNTUK-MENGHAPUS"
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/me/export":
+    get:
+      tags:
+        - "Akun"
+      summary: "Ekspor data sendiri"
+      description: "Perlu login."
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+  "/api/v1/me/github":
+    get:
+      tags:
+        - "Akun"
+      summary: "Statistik profil GitHub"
+      description: "Perlu login."
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "503":
+          "$ref": "#/components/responses/E503"
+  "/api/v1/me/notifications":
+    get:
+      tags:
+        - "Akun"
+      summary: "Daftar notifikasi"
+      description: "Perlu login."
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/me/notifications/read-all":
+    post:
+      tags:
+        - "Akun"
+      summary: "Tandai semua dibaca"
+      description: "Perlu login."
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+  "/api/v1/me/notifications/{notification}/read":
+    post:
+      tags:
+        - "Akun"
+      summary: "Tandai satu dibaca"
+      description: "Perlu login."
+      parameters:
+        - name: "notification"
+          in: "path"
+          required: true
+          description: "UUID notifikasi"
+          schema:
+            type: "string"
+          example: "00000000-0000-0000-0000-000000000000"
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/filters":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Pilihan filter"
+      security: []
+      responses:
+        "200":
+          description: "Berhasil"
+  "/api/v1/projects":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Daftar project"
+      security: []
+      parameters:
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "category"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "web"
+              - "mobile"
+              - "uiux"
+              - "data-ai"
+              - "devops"
+              - "tools"
+        - name: "difficulty"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "beginner"
+              - "intermediate"
+              - "advanced"
+        - name: "tags[]"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Tag teknologi"
+        - name: "good_first_issue"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            enum:
+              - 0
+              - 1
+        - name: "per_page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/projects/{project}":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Detail project"
+      security: []
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/projects/{project}/issues":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Issue sebuah project"
+      security: []
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+        - name: "good_first_issue"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            enum:
+              - 0
+              - 1
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/issues":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Semua issue"
+      security: []
+      parameters:
+        - name: "category"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "web"
+              - "mobile"
+              - "uiux"
+              - "data-ai"
+              - "devops"
+              - "tools"
+        - name: "difficulty"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "beginner"
+              - "intermediate"
+              - "advanced"
+        - name: "tag"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "q"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        - name: "good_first_issue"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            enum:
+              - 0
+              - 1
+        - name: "available"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            enum:
+              - 0
+              - 1
+          description: "Default 1: belum diklaim"
+        - name: "per_page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/issues/{issue}":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Detail issue"
+      security: []
+      parameters:
+        - name: "issue"
+          in: "path"
+          required: true
+          description: "ID issue di contribo (bukan nomor GitHub)"
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/me/recommended-issues":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Rekomendasi sesuai bidang dan level"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+  "/api/v1/issues/{issue}/claim":
+    post:
+      tags:
+        - "Katalog"
+      summary: "Klaim issue"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "issue"
+          in: "path"
+          required: true
+          description: "ID issue di contribo (bukan nomor GitHub)"
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "409":
+          "$ref": "#/components/responses/E409"
+        "429":
+          "$ref": "#/components/responses/E429"
+    delete:
+      tags:
+        - "Katalog"
+      summary: "Lepas klaim"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "issue"
+          in: "path"
+          required: true
+          description: "ID issue di contribo (bukan nomor GitHub)"
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/me/claims":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Klaim sendiri"
+      description: "Perlu login."
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+  "/api/v1/me/follows":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Project yang diikuti"
+      description: "Perlu login."
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+  "/api/v1/projects/{project}/follow":
+    put:
+      tags:
+        - "Katalog"
+      summary: "Ikuti project"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+    delete:
+      tags:
+        - "Katalog"
+      summary: "Berhenti mengikuti"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/projects/{project}/checklist":
+    get:
+      tags:
+        - "Katalog"
+      summary: "Checklist kontribusi"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+    put:
+      tags:
+        - "Katalog"
+      summary: "Simpan checklist"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                completed_steps:
+                  type: "array"
+                  items:
+                    type: "integer"
+                    minimum: 0
+              required:
+                - "completed_steps"
+            example:
+              completed_steps:
+                - 0
+                - 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/project-proposals":
+    post:
+      tags:
+        - "Katalog"
+      summary: "Usulkan project"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                name:
+                  type: "string"
+                  minLength: 3
+                  maxLength: 60
+                  pattern: "^[a-z0-9][a-z0-9-]*$"
+                category:
+                  type: "string"
+                  enum:
+                    - "web"
+                    - "mobile"
+                    - "uiux"
+                    - "data-ai"
+                    - "devops"
+                    - "tools"
+                description:
+                  type: "string"
+                  maxLength: 500
+              required:
+                - "name"
+                - "category"
+                - "description"
+            example:
+              name: "kamus-istilah"
+              category: "web"
+              description: "Kamus istilah pemrograman berbahasa Indonesia."
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/api/v1/users/{login}/portfolio":
+    get:
+      tags:
+        - "Portofolio dan metrik"
+      summary: "Portofolio publik"
+      security: []
+      parameters:
+        - name: "login"
+          in: "path"
+          required: true
+          description: "Username GitHub"
+          schema:
+            type: "string"
+          example: "yogabudisantoso"
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/users/{login}/activity":
+    get:
+      tags:
+        - "Portofolio dan metrik"
+      summary: "Heatmap aktivitas"
+      security: []
+      parameters:
+        - name: "login"
+          in: "path"
+          required: true
+          description: "Username GitHub"
+          schema:
+            type: "string"
+          example: "yogabudisantoso"
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/metrics":
+    get:
+      tags:
+        - "Portofolio dan metrik"
+      summary: "Metrik platform"
+      security: []
+      responses:
+        "200":
+          description: "Berhasil"
+  "/api/v1/projects/{project}/metrics":
+    get:
+      tags:
+        - "Portofolio dan metrik"
+      summary: "Metrik project"
+      security: []
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/me/pull-requests":
+    get:
+      tags:
+        - "Portofolio dan metrik"
+      summary: "PR sendiri"
+      description: "Perlu login."
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/me/pull-requests/{pullRequest}":
+    patch:
+      tags:
+        - "Portofolio dan metrik"
+      summary: "Sembunyikan PR dari portofolio"
+      description: "Perlu login."
+      parameters:
+        - name: "pullRequest"
+          in: "path"
+          required: true
+          description: "ID pull request di contribo"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                hidden:
+                  type: "boolean"
+              required:
+                - "hidden"
+            example:
+              hidden: true
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/users/{login}/testimonials":
+    post:
+      tags:
+        - "Portofolio dan metrik"
+      summary: "Beri testimoni"
+      description: "Perlu login sebagai maintainer project."
+      parameters:
+        - name: "login"
+          in: "path"
+          required: true
+          description: "Username GitHub"
+          schema:
+            type: "string"
+          example: "yogabudisantoso"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                project:
+                  type: "string"
+                body:
+                  type: "string"
+                  minLength: 20
+                  maxLength: 1000
+                is_recommendation:
+                  type: "boolean"
+              required:
+                - "project"
+                - "body"
+            example:
+              project: "backend"
+              body: "Kontribusinya rapi dan komunikatif selama review."
+              is_recommendation: true
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/api/v1/me/testimonials/{testimonial}":
+    patch:
+      tags:
+        - "Portofolio dan metrik"
+      summary: "Sembunyikan testimoni"
+      description: "Perlu login."
+      parameters:
+        - name: "testimonial"
+          in: "path"
+          required: true
+          description: "ID testimoni"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                hidden:
+                  type: "boolean"
+              required:
+                - "hidden"
+            example:
+              hidden: true
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/projects/{project}/threads":
+    get:
+      tags:
+        - "Forum"
+      summary: "Daftar utas"
+      security: []
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+    post:
+      tags:
+        - "Forum"
+      summary: "Buat utas"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                title:
+                  type: "string"
+                  minLength: 5
+                  maxLength: 200
+                body:
+                  type: "string"
+                  maxLength: 10000
+              required:
+                - "title"
+                - "body"
+            example:
+              title: "Cara menjalankan di Windows?"
+              body: "Ada yang sudah mencoba?"
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/api/v1/threads/{thread}":
+    get:
+      tags:
+        - "Forum"
+      summary: "Isi utas"
+      security: []
+      parameters:
+        - name: "thread"
+          in: "path"
+          required: true
+          description: "ID utas"
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+    patch:
+      tags:
+        - "Forum"
+      summary: "Kunci atau buka utas"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me). Hanya maintainer atau admin."
+      parameters:
+        - name: "thread"
+          in: "path"
+          required: true
+          description: "ID utas"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                is_locked:
+                  type: "boolean"
+              required:
+                - "is_locked"
+            example:
+              is_locked: true
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+    delete:
+      tags:
+        - "Forum"
+      summary: "Sembunyikan utas"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me). Penulis, maintainer, atau admin."
+      parameters:
+        - name: "thread"
+          in: "path"
+          required: true
+          description: "ID utas"
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/threads/{thread}/replies":
+    post:
+      tags:
+        - "Forum"
+      summary: "Balas utas"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "thread"
+          in: "path"
+          required: true
+          description: "ID utas"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                body:
+                  type: "string"
+                  maxLength: 10000
+                parent_id:
+                  type: "integer"
+                  nullable: true
+              required:
+                - "body"
+            example:
+              body: "Sudah, pakai Docker Desktop."
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/api/v1/replies/{reply}":
+    delete:
+      tags:
+        - "Forum"
+      summary: "Sembunyikan balasan"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me). Penulis, maintainer, atau admin."
+      parameters:
+        - name: "reply"
+          in: "path"
+          required: true
+          description: "ID balasan"
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/projects/{project}/board":
+    get:
+      tags:
+        - "Kanban"
+      summary: "Papan kanban"
+      description: "Perlu login sebagai tim project (maintainer atau anggota)."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/projects/{project}/tasks":
+    post:
+      tags:
+        - "Kanban"
+      summary: "Buat kartu"
+      description: "Perlu login sebagai tim project (maintainer atau anggota)."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                title:
+                  type: "string"
+                  maxLength: 200
+                description:
+                  type: "string"
+                  maxLength: 2000
+                  nullable: true
+                status:
+                  type: "string"
+                  enum:
+                    - "todo"
+                    - "doing"
+                    - "review"
+                    - "done"
+                position:
+                  type: "integer"
+                  minimum: 0
+                assignee:
+                  type: "string"
+                  nullable: true
+                  description: "Username anggota tim"
+              required:
+                - "title"
+            example:
+              title: "Siapkan halaman login"
+              status: "todo"
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/tasks/{task}":
+    patch:
+      tags:
+        - "Kanban"
+      summary: "Ubah atau pindahkan kartu"
+      description: "Perlu login sebagai tim project (maintainer atau anggota)."
+      parameters:
+        - name: "task"
+          in: "path"
+          required: true
+          description: "ID kartu kanban"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                title:
+                  type: "string"
+                  maxLength: 200
+                description:
+                  type: "string"
+                  maxLength: 2000
+                  nullable: true
+                status:
+                  type: "string"
+                  enum:
+                    - "todo"
+                    - "doing"
+                    - "review"
+                    - "done"
+                position:
+                  type: "integer"
+                  minimum: 0
+                assignee:
+                  type: "string"
+                  nullable: true
+                  description: "Username anggota tim"
+            example:
+              title: "Siapkan halaman login"
+              status: "todo"
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+    delete:
+      tags:
+        - "Kanban"
+      summary: "Hapus kartu"
+      description: "Perlu login sebagai tim project (maintainer atau anggota)."
+      parameters:
+        - name: "task"
+          in: "path"
+          required: true
+          description: "ID kartu kanban"
+          schema:
+            type: "integer"
+          example: 1
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/learning/modules":
+    get:
+      tags:
+        - "Belajar dan moderasi"
+      summary: "Daftar modul"
+      security: []
+      responses:
+        "200":
+          description: "Berhasil"
+  "/api/v1/learning/modules/{module}":
+    get:
+      tags:
+        - "Belajar dan moderasi"
+      summary: "Isi modul"
+      security: []
+      parameters:
+        - name: "module"
+          in: "path"
+          required: true
+          description: "Slug modul"
+          schema:
+            type: "string"
+          example: "dasar-git"
+      responses:
+        "200":
+          description: "Berhasil"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/me/learning":
+    get:
+      tags:
+        - "Belajar dan moderasi"
+      summary: "Modul yang selesai"
+      description: "Perlu login."
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+  "/api/v1/me/learning/{module}":
+    put:
+      tags:
+        - "Belajar dan moderasi"
+      summary: "Tandai modul selesai"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      parameters:
+        - name: "module"
+          in: "path"
+          required: true
+          description: "Slug modul"
+          schema:
+            type: "string"
+          example: "dasar-git"
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+  "/api/v1/templates":
+    get:
+      tags:
+        - "Belajar dan moderasi"
+      summary: "Template issue dan PR"
+      security: []
+      responses:
+        "200":
+          description: "Berhasil"
+  "/api/v1/reports":
+    post:
+      tags:
+        - "Belajar dan moderasi"
+      summary: "Laporkan konten"
+      description: "Perlu login dan onboarding (PATCH /api/v1/me)."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                target_type:
+                  type: "string"
+                  enum:
+                    - "thread"
+                    - "reply"
+                    - "testimonial"
+                    - "project"
+                    - "user"
+                target_id:
+                  type: "integer"
+                reason:
+                  type: "string"
+                  enum:
+                    - "spam"
+                    - "abuse"
+                    - "plagiarism"
+                    - "inappropriate"
+                    - "other"
+                details:
+                  type: "string"
+                  maxLength: 1000
+              required:
+                - "target_type"
+                - "target_id"
+                - "reason"
+            example:
+              target_type: "thread"
+              target_id: 1
+              reason: "spam"
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/api/v1/maintainer/pull-requests":
+    get:
+      tags:
+        - "Maintainer"
+      summary: "Antrean PR"
+      description: "Perlu login sebagai maintainer project."
+      parameters:
+        - name: "state"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "open"
+              - "merged"
+              - "closed"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/maintainer/pull-requests/{pullRequest}/verification":
+    post:
+      tags:
+        - "Maintainer"
+      summary: "Sahkan atau tolak PR"
+      description: "Perlu login sebagai maintainer project."
+      parameters:
+        - name: "pullRequest"
+          in: "path"
+          required: true
+          description: "ID pull request di contribo"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                decision:
+                  type: "string"
+                  enum:
+                    - "valid"
+                    - "invalid"
+                    - "reset"
+              required:
+                - "decision"
+            example:
+              decision: "valid"
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/maintainer/projects/{project}":
+    patch:
+      tags:
+        - "Maintainer"
+      summary: "Ubah info project"
+      description: "Perlu login sebagai maintainer project."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                summary:
+                  type: "string"
+                  maxLength: 300
+                description:
+                  type: "string"
+                  maxLength: 5000
+                  nullable: true
+                difficulty:
+                  type: "string"
+                  enum:
+                    - "beginner"
+                    - "intermediate"
+                    - "advanced"
+                estimated_effort_hours:
+                  type: "integer"
+                  minimum: 1
+                  maximum: 1000
+                tech_stack:
+                  type: "array"
+                  items:
+                    type: "string"
+                contributing_url:
+                  type: "string"
+                  format: "uri"
+                  nullable: true
+                chat_platform:
+                  type: "string"
+                  enum:
+                    - "discord"
+                    - "slack"
+                    - "matrix"
+                chat_url:
+                  type: "string"
+                  format: "uri"
+                  nullable: true
+                contribution_steps:
+                  type: "array"
+                  items:
+                    type: "string"
+                mentoring_hours:
+                  type: "string"
+                  maxLength: 200
+                office_hours:
+                  type: "string"
+                  maxLength: 200
+            example:
+              difficulty: "beginner"
+              estimated_effort_hours: 8
+              chat_platform: "discord"
+              chat_url: "https://discord.gg/contoh"
+              mentoring_hours: "Selasa 19.00-20.00 WIB"
+              office_hours: "Sabtu pagi"
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/maintainer/projects/{project}/members":
+    put:
+      tags:
+        - "Maintainer"
+      summary: "Atur anggota tim"
+      description: "Perlu login sebagai maintainer project."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                logins:
+                  type: "array"
+                  items:
+                    type: "string"
+              required:
+                - "logins"
+            example:
+              logins:
+                - "yogabudisantoso"
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/maintainer/projects/{project}/sync":
+    post:
+      tags:
+        - "Maintainer"
+      summary: "Sinkron dari GitHub"
+      description: "Perlu login sebagai maintainer project."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      responses:
+        "202":
+          description: "Diterima"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "429":
+          "$ref": "#/components/responses/E429"
+  "/api/v1/admin/projects":
+    get:
+      tags:
+        - "Admin"
+      summary: "Semua project"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+    post:
+      tags:
+        - "Admin"
+      summary: "Daftarkan project"
+      description: "Perlu login sebagai admin."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                full_name:
+                  type: "string"
+                  description: "Harus repo organisasi contribo-id"
+                title:
+                  type: "string"
+                  maxLength: 120
+                summary:
+                  type: "string"
+                  maxLength: 300
+                category:
+                  type: "string"
+                  enum:
+                    - "web"
+                    - "mobile"
+                    - "uiux"
+                    - "data-ai"
+                    - "devops"
+                    - "tools"
+                difficulty:
+                  type: "string"
+                  enum:
+                    - "beginner"
+                    - "intermediate"
+                    - "advanced"
+                estimated_effort_hours:
+                  type: "integer"
+                tech_stack:
+                  type: "array"
+                  items:
+                    type: "string"
+              required:
+                - "full_name"
+                - "title"
+                - "summary"
+                - "category"
+                - "difficulty"
+            example:
+              full_name: "contribo-id/frontend"
+              title: "contribo web"
+              summary: "Antarmuka contribo.id."
+              category: "web"
+              difficulty: "beginner"
+              estimated_effort_hours: 8
+              tech_stack:
+                - "react"
+                - "typescript"
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/projects/{project}":
+    patch:
+      tags:
+        - "Admin"
+      summary: "Aktifkan atau ubah project"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                title:
+                  type: "string"
+                category:
+                  type: "string"
+                  enum:
+                    - "web"
+                    - "mobile"
+                    - "uiux"
+                    - "data-ai"
+                    - "devops"
+                    - "tools"
+                is_active:
+                  type: "boolean"
+            example:
+              is_active: true
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/projects/{project}/maintainers":
+    put:
+      tags:
+        - "Admin"
+      summary: "Tetapkan maintainer"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "project"
+          in: "path"
+          required: true
+          description: "Slug project"
+          schema:
+            type: "string"
+          example: "backend"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                logins:
+                  type: "array"
+                  items:
+                    type: "string"
+              required:
+                - "logins"
+            example:
+              logins:
+                - "yogabudisantoso"
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/project-proposals":
+    get:
+      tags:
+        - "Admin"
+      summary: "Usulan project"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "pending"
+              - "approved"
+              - "rejected"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/project-proposals/{proposal}":
+    patch:
+      tags:
+        - "Admin"
+      summary: "Putuskan usulan"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "proposal"
+          in: "path"
+          required: true
+          description: "ID usulan"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                status:
+                  type: "string"
+                  enum:
+                    - "approved"
+                    - "rejected"
+                note:
+                  type: "string"
+                  maxLength: 500
+              required:
+                - "status"
+            example:
+              status: "approved"
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/reports":
+    get:
+      tags:
+        - "Admin"
+      summary: "Antrean laporan"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "open"
+              - "resolved"
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/reports/{report}":
+    patch:
+      tags:
+        - "Admin"
+      summary: "Tindak laporan"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "report"
+          in: "path"
+          required: true
+          description: "ID laporan"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                action:
+                  type: "string"
+                  enum:
+                    - "dismiss"
+                    - "hide"
+                    - "suspend"
+                note:
+                  type: "string"
+                  maxLength: 500
+              required:
+                - "action"
+            example:
+              action: "dismiss"
+      responses:
+        "200":
+          description: "Berhasil"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/users/{user}":
+    patch:
+      tags:
+        - "Admin"
+      summary: "Suspend atau pulihkan akun"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "user"
+          in: "path"
+          required: true
+          description: "ID pengguna"
+          schema:
+            type: "integer"
+          example: 1
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                suspended:
+                  type: "boolean"
+              required:
+                - "suspended"
+            example:
+              suspended: false
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/learning/modules":
+    post:
+      tags:
+        - "Admin"
+      summary: "Buat modul"
+      description: "Perlu login sebagai admin."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                slug:
+                  type: "string"
+                  pattern: "^[a-z0-9-]+$"
+                title:
+                  type: "string"
+                  maxLength: 120
+                summary:
+                  type: "string"
+                  maxLength: 300
+                body:
+                  type: "string"
+                  maxLength: 20000
+                video_url:
+                  type: "string"
+                  format: "uri"
+                  nullable: true
+                example_pr_url:
+                  type: "string"
+                  format: "uri"
+                  nullable: true
+                position:
+                  type: "integer"
+                is_published:
+                  type: "boolean"
+              required:
+                - "slug"
+                - "title"
+                - "summary"
+                - "body"
+            example:
+              slug: "modul-uji"
+              title: "Modul uji"
+              summary: "Ringkasan modul."
+              body: "Isi modul dalam Markdown."
+              position: 10
+              is_published: false
+      responses:
+        "201":
+          description: "Dibuat"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "422":
+          "$ref": "#/components/responses/E422"
+  "/api/v1/admin/learning/modules/{module}":
+    patch:
+      tags:
+        - "Admin"
+      summary: "Ubah modul"
+      description: "Perlu login sebagai admin."
+      parameters:
+        - name: "module"
+          in: "path"
+          required: true
+          description: "Slug modul"
+          schema:
+            type: "string"
+          example: "dasar-git"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                slug:
+                  type: "string"
+                  pattern: "^[a-z0-9-]+$"
+                title:
+                  type: "string"
+                  maxLength: 120
+                summary:
+                  type: "string"
+                  maxLength: 300
+                body:
+                  type: "string"
+                  maxLength: 20000
+                video_url:
+                  type: "string"
+                  format: "uri"
+                  nullable: true
+                example_pr_url:
+                  type: "string"
+                  format: "uri"
+                  nullable: true
+                position:
+                  type: "integer"
+                is_published:
+                  type: "boolean"
+            example:
+              slug: "modul-uji"
+              title: "Modul uji"
+              summary: "Ringkasan modul."
+              body: "Isi modul dalam Markdown."
+              position: 10
+              is_published: false
+      responses:
+        "204":
+          description: "Berhasil tanpa isi"
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+        "404":
+          "$ref": "#/components/responses/E404"
+        "422":
+          "$ref": "#/components/responses/E422"
+components:
+  securitySchemes:
+    sessionCookie:
+      type: "apiKey"
+      in: "cookie"
+      name: "contribo-session"
+  schemas:
+    Error:
+      type: "object"
+      properties:
+        message:
+          type: "string"
+        code:
+          type: "string"
+        errors:
+          type: "object"
+  responses:
+    E400:
+      description: "Request tidak lengkap"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
+    E401:
+      description: "Belum login atau tanda tangan salah"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
+    E403:
+      description: "Tidak berhak, belum onboarding, atau disuspend"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
+    E404:
+      description: "Tidak ditemukan"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
+    E409:
+      description: "Konflik klaim"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
+    E413:
+      description: "Payload terlalu besar"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
+    E422:
+      description: "Input tidak valid"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
+    E429:
+      description: "Terlalu banyak request"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
+    E503:
+      description: "Layanan belum siap"
+      content:
+        "application/json":
+          schema:
+            "$ref": "#/components/schemas/Error"
