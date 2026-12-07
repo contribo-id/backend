@@ -9,6 +9,8 @@
 
 Dokumen ini adalah acuan endpoint. Perubahan bentuk request atau response harus diubah di sini dalam PR yang sama.
 
+Spesifikasi OpenAPI: [openapi.yaml](openapi.yaml). Cara uji: [06 Testing Postman](06-TESTING-POSTMAN.md).
+
 ## 1. Konvensi
 
 | Hal | Aturan |
@@ -91,7 +93,7 @@ Auth: **P** publik, **U** login, **O** sudah onboarding, **M** maintainer projec
 | GET | `users/{login}/portfolio` | P | Kontribusi terverifikasi, badge, testimoni, CV |
 | GET | `users/{login}/activity` | P | Heatmap |
 | GET | `metrics`, `projects/{slug}/metrics` | P | Contributor, merged/open PR, open issue, heatmap |
-| GET | `me/pull-requests` | U | `state`, `review_state`, `verification_status` |
+| GET | `me/pull-requests` | U | Terbaru lebih dulu, tanpa filter |
 | PATCH | `me/pull-requests/{id}` | U | `hidden` |
 | POST | `users/{login}/testimonials` | M | `project` (slug), `body` (≥20), `is_recommendation` |
 | PATCH | `me/testimonials/{id}` | U | `hidden` |

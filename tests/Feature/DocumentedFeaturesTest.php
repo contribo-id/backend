@@ -178,6 +178,12 @@ class DocumentedFeaturesTest extends TestCase
         File::deleteDirectory($directory);
     }
 
+    public function test_swagger_tidak_terbuka_di_luar_development(): void
+    {
+        $this->get('/docs')->assertNotFound();
+        $this->get('/docs/openapi.yaml')->assertNotFound();
+    }
+
     public function test_header_keamanan(): void
     {
         $this->getJson('/api/v1/filters')->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeaderMissing('Strict-Transport-Security');
