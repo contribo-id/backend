@@ -1,0 +1,57 @@
+# Deploy ke AnymHost (shared hosting cPanel: tanpa Docker dan SSH) lewat FTPS.
+# Migrasi dan cache dijalankan di server oleh "deploy:finalize" (lihat routes/console.php).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Deploy yang sedang berjalan tidak dibatalkan agar server tidak setengah terunggah.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: test
+    # Aktif hanya setelah hosting siap: set repository variable DEPLOY_ENABLED = true.
+    if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
+      - run: echo "$GITHUB_SHA" > storage/app/deploy.flag
+      - uses: SamKirkland/FTP-Deploy-Action@8e83cea8672e3fbcbb9fdafff34debf6ae4c5f65 # v4.3.5
+        with:
+          server: ${{ secrets.FTP_HOST }}
+          username: ${{ secrets.FTP_USER }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          security: strict
+          server-dir: ./
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            tests/**
+            docs/**
+            docker/**
+            compose*.yaml
+            .env*
+            storage/logs/**
+            storage/framework/**

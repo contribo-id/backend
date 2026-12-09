@@ -11,6 +11,8 @@ use App\Services\Ops\MetricsSnapshotter;
 use App\Services\Ops\QuotaCheck;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('github:sync {project? : slug project}', function (GitHubSync $sync) {
@@ -73,7 +75,38 @@ Artisan::command('metrics:snapshot', function (MetricsSnapshotter $snapshotter) 
     $this->info(count($snapshotter->run()).' metrik disimpan.');
 })->purpose('Simpan KPI harian ke metric_snapshots');
 
+// Pengganti SSH di shared hosting: workflow deploy mengunggah storage/app/deploy.flag,
+// lalu cron menjalankan migrasi dan membangun ulang cache. Tidak ada endpoint publik untuk ini.
+Artisan::command('deploy:finalize', function () {
+    $flag = storage_path('app/deploy.flag');
+
+    if (! File::exists($flag)) {
+        return 0;
+    }
+
+    // Lock berbasis file: pada deploy pertama tabel cache di database belum ada.
+    return Cache::store('file')->lock('deploy-finalize', 600)->get(function () use ($flag) {
+        foreach (['migrate' => ['--force' => true], 'config:cache' => [], 'route:cache' => []] as $command => $options) {
+            // Flag dibiarkan bila gagal, sehingga dicoba lagi pada menit berikutnya.
+            if ($this->call($command, $options) !== 0) {
+                Log::error("deploy:finalize gagal pada {$command}");
+
+                return 1;
+            }
+        }
+
+        File::delete($flag);
+
+        return 0;
+    }) ?: 0;
+})->purpose('Selesaikan deploy: migrasi dan cache bila ada deploy.flag');
+
+// schedule:run membaca tabel cache untuk status pause/interrupt, padahal pada deploy pertama tabel itu
+// belum ada dan migrasinya justru dijalankan scheduler. Tanpa SSH, schedule:pause juga tidak terpakai.
+Schedule::withoutInterruptionPolling();
+
 // Schedule::call dipakai (bukan Schedule::command) karena proc_open sering dimatikan di shared hosting.
+Schedule::call(fn () => Artisan::call('deploy:finalize'))->name('deploy-finalize')->everyMinute();
 Schedule::call(fn () => Cache::forever('heartbeat:scheduler', now()->timestamp))->everyMinute();
 
 if (config('contribo.drain_queue_via_scheduler')) {
