@@ -24,7 +24,8 @@ jobs:
     # Aktif hanya setelah hosting siap: set repository variable DEPLOY_ENABLED = true.
     if: vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Unggahan penuh pertama (termasuk vendor) lewat FTPS bisa makan waktu hampir satu jam.
+    timeout-minutes: 90
     environment: production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
