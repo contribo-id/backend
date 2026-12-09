@@ -37,6 +37,10 @@ jobs:
       - run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
       - run: echo "$GITHUB_SHA" > storage/app/deploy.flag
       - uses: SamKirkland/FTP-Deploy-Action@8e83cea8672e3fbcbb9fdafff34debf6ae4c5f65 # v4.3.5
+        # Server FTP hanya mengirim sertifikat daun; perantaranya disediakan di sini agar
+        # verifikasi tetap strict. Perbarui file ini bila error "first certificate" muncul lagi.
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/.github/certs/letsencrypt-yr-chain.pem
         with:
           server: ${{ secrets.FTP_HOST }}
           username: ${{ secrets.FTP_USER }}
