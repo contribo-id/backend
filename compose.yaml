@@ -6,10 +6,10 @@
 # Variabel DB_* sengaja tidak dimasukkan ke "environment" milik container aplikasi.
 # Environment variable asli mengalahkan phpunit.xml, sehingga test bisa menimpa database development.
 # Laravel membacanya langsung dari file .env yang ikut ter-mount.
-name: contribo-dev
+name: contribo-backend
 
 x-app: &app
-  image: contribo-api:dev
+  image: contribo-backend:dev
   volumes:
     - .:/var/www/html
     # Named volume: autoload dari bind mount Windows sangat lambat.

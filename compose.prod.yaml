@@ -2,10 +2,10 @@
 # Hosting AnymHost saat ini TIDAK menjalankan Docker.
 #
 # Jalankan: docker compose --env-file .env.production -f compose.prod.yaml up -d --build
-name: contribo-prod
+name: contribo-backend-prod
 
 x-app: &app
-  image: contribo-api:prod
+  image: contribo-backend:prod
   env_file: .env.production
   restart: unless-stopped
   # Batasi log container agar disk server tidak penuh.

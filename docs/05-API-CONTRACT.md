@@ -212,7 +212,8 @@ Teks body issue, PR, dan komentar tidak disimpan; hanya mention dan nomor issue 
 
 | Item | Keterangan |
 |---|---|
-| Workflow CI/CD, `deploy:finalize`, CODEOWNERS | Perlu persetujuan; deploy ke cPanel belum otomatis |
+| CODEOWNERS | Perlu persetujuan |
+| Deploy ke cPanel | `ci.yml`, `deploy.yml`, dan `deploy:finalize` sudah ada; deploy aktif setelah secret FTP dan variabel `DEPLOY_ENABLED` diisi |
 | Sentry | Menambah dependency; perlu persetujuan |
 | Mode hemat disk otomatis | `ops:check-quotas` hanya memberi alert dan memangkas log |
 | Golden dataset final | `tests/Fixtures/pr-quality/` masih draf; perlu dilabeli dua reviewer |
