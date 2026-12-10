@@ -455,8 +455,9 @@ Catatan operasional:
 
 - Buat **akun FTP khusus** yang dikunci ke folder `contribo-api/`.
 - Pin action pihak ketiga ke **commit SHA** sebelum produksi.
-- Unggahan memakai `lftp` (6 file paralel). `vendor/` dikirim penuh hanya bila `composer.lock` berubah; penandanya `vendor/.composer-lock-hash` di server. Hapus file itu bila `vendor/` perlu diperiksa ulang.
+- Unggahan memakai `lftp` (satu sesi, 2 koneksi; server menolak bila terlalu banyak). `vendor/` dikirim penuh hanya bila `composer.lock` berubah; penandanya `vendor/.composer-lock-hash` di server. Hapus file itu bila `vendor/` perlu diperiksa ulang.
 - File yang dihapus dari repo ikut dihapus di server hanya untuk `app/`, `config/`, `database/`, `resources/`, dan `routes/`.
+- `public/.htaccess` tidak diunggah karena cPanel menyimpan pilihan versi PHP di situ. Perubahannya di repo harus disalin manual ke server.
 - Server FTP tidak mengirim sertifikat perantara; disediakan di `.github/certs/`.
 - Folder `storage/framework/{cache,sessions,views}` dan `storage/logs` dibuat manual sekali di server.
 - Bila sertifikat FTPS ditolak, pakai hostname server hosting sesuai sertifikatnya; jangan turunkan ke `security: loose`.
