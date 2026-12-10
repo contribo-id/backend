@@ -93,6 +93,9 @@ jobs:
             # Autoloader berubah setiap ada class baru, walau composer.lock tetap.
             echo "$upload --transfer-all vendor/composer vendor/composer"
             echo "put -O vendor vendor/autoload.php"
+            # Folder docs tidak diunggah, kecuali spesifikasi yang dibaca Swagger di /docs.
+            echo "mkdir -p -f docs"
+            echo "put -O docs docs/openapi.yaml"
             # Penanda deploy dikirim paling akhir agar migrasi tidak jalan di unggahan setengah jadi.
             echo "mkdir -p -f storage/app"
             echo "put -O storage/app storage/app/deploy.flag"
