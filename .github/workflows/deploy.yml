@@ -38,8 +38,8 @@ jobs:
       - run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist
       - run: echo "$GITHUB_SHA" > storage/app/deploy.flag
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-      # lftp mengirim beberapa file sekaligus. vendor yang besar hanya dikirim penuh bila
-      # composer.lock berubah; unggahan pertama yang terputus dilanjutkan pada run berikutnya.
+      # lftp hanya mengirim yang perlu: vendor penuh bila composer.lock berubah. Server membatasi
+      # jumlah koneksi, jadi unggahan memakai satu sesi dengan paling banyak dua koneksi.
       - name: Unggah lewat FTPS
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -57,40 +57,44 @@ jobs:
           set ssl:ca-file "$RUNNER_TEMP/ca.pem"
           set ssl:verify-certificate yes
           set ftp:list-options -a
+          set net:connection-limit 2
           set net:timeout 30
-          set net:max-retries 5
-          set net:reconnect-interval-base 5
+          set net:max-retries 10
+          set net:reconnect-interval-base 15
+          set net:reconnect-interval-max 60
           open --env-password -u "$FTP_USER" "ftp://$FTP_HOST"
           RC
-          ftp() { lftp -c "source $RUNNER_TEMP/lftp.rc; $1"; }
-          upload='mirror -R --parallel=6 --no-perms --verbose=1'
 
-          # Kode aplikasi selalu dikirim. File milik server (.env, storage) tidak disentuh.
-          ftp "$upload --transfer-all -x '(^|/)\.git' -x '(^|/)\.env' -x '(^|/)node_modules/' \
-            -x '^(tests|docs|docker|vendor|storage/logs|storage/framework)/' \
-            -x '^compose[^/]*\.yaml$' -x '^storage/app/deploy\.flag$' . ."
-          # Di folder kode saja, file yang sudah dihapus dari repo ikut dihapus di server.
-          for dir in app config database resources routes; do
-            ftp "$upload --delete --only-newer --ignore-time $dir $dir"
-          done
-
+          # Penanda di server menyimpan hash composer.lock dari vendor yang terakhir diunggah.
           lock_hash=$(sha256sum composer.lock | cut -d' ' -f1)
-          # cat atas file yang tidak ada membuat lftp menggantung, jadi periksa daftar foldernya dulu.
-          remote_hash=''
-          if ftp 'cls -a -1 vendor/' 2>/dev/null | grep -q '\.composer-lock-hash'; then
-            remote_hash=$(ftp 'cat vendor/.composer-lock-hash')
-          fi
-          if [ "$remote_hash" != "$lock_hash" ]; then
-            # Belum ada penanda: lewati file yang ukurannya sudah sama (melanjutkan unggahan).
-            # Dependency berubah: kirim semua agar tidak ada file lama yang tertinggal.
-            mode=--transfer-all
-            [ -z "$remote_hash" ] && mode=--ignore-time
-            ftp "mkdir -p -f vendor; $upload $mode vendor vendor"
-            echo "$lock_hash" > vendor/.composer-lock-hash
-            ftp 'put -O vendor vendor/.composer-lock-hash'
-          fi
-          # Autoloader berubah setiap ada class baru, walau composer.lock tetap.
-          ftp "$upload --transfer-all vendor/composer vendor/composer; put -O vendor vendor/autoload.php"
+          rm -f "$RUNNER_TEMP/remote-hash"
+          timeout 300 lftp -c "source $RUNNER_TEMP/lftp.rc; get vendor/.composer-lock-hash -o $RUNNER_TEMP/remote-hash" || true
+          remote_hash=$(cat "$RUNNER_TEMP/remote-hash" 2>/dev/null || true)
 
-          # Penanda deploy dikirim paling akhir agar migrasi tidak jalan di unggahan setengah jadi.
-          ftp 'mkdir -p -f storage/app; put -O storage/app storage/app/deploy.flag'
+          upload='mirror -R --parallel=2 --no-perms --verbose=1'
+          {
+            echo "source $RUNNER_TEMP/lftp.rc"
+            # File milik server (.env, storage, public/.htaccess berisi pilihan PHP cPanel) tidak disentuh.
+            echo "$upload --transfer-all -x '(^|/)\.git' -x '(^|/)\.env' -x '(^|/)node_modules/' -x '^(tests|docs|docker|vendor|app|config|database|resources|routes|storage/logs|storage/framework)/' -x '^compose[^/]*\.yaml$' -x '^storage/app/deploy\.flag$' -x '^public/\.htaccess$' . ."
+            # Di folder kode, file yang sudah dihapus dari repo ikut dihapus di server.
+            for dir in app config database resources routes; do
+              echo "$upload --transfer-all --delete $dir $dir"
+            done
+            if [ "$remote_hash" != "$lock_hash" ]; then
+              # Belum ada penanda: lewati file yang ukurannya sudah sama (melanjutkan unggahan).
+              # Dependency berubah: kirim semua agar tidak ada file lama yang tertinggal.
+              mode=--transfer-all
+              [ -z "$remote_hash" ] && mode=--ignore-time
+              echo "$lock_hash" > vendor/.composer-lock-hash
+              echo "mkdir -p -f vendor"
+              echo "$upload $mode -x '^\.composer-lock-hash$' vendor vendor"
+              echo "put -O vendor vendor/.composer-lock-hash"
+            fi
+            # Autoloader berubah setiap ada class baru, walau composer.lock tetap.
+            echo "$upload --transfer-all vendor/composer vendor/composer"
+            echo "put -O vendor vendor/autoload.php"
+            # Penanda deploy dikirim paling akhir agar migrasi tidak jalan di unggahan setengah jadi.
+            echo "mkdir -p -f storage/app"
+            echo "put -O storage/app storage/app/deploy.flag"
+          } > "$RUNNER_TEMP/upload.lftp"
+          lftp -f "$RUNNER_TEMP/upload.lftp"
