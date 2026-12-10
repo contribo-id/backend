@@ -4,7 +4,8 @@
 .env.*
 vendor
 node_modules
-docs
+docs/*
+!docs/openapi.yaml
 tests
 *.md
 compose*.yaml

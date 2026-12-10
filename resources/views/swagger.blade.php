@@ -1,4 +1,4 @@
-{{-- Swagger UI untuk development. Asetnya dimuat dari CDN dengan versi tetap. --}}
+{{-- Swagger UI. Asetnya dimuat dari CDN dengan versi tetap. --}}
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -20,12 +20,14 @@
 
         // Cookie CSRF harus ada sebelum request yang mengubah data.
         fetch('/sanctum/csrf-cookie', { credentials: 'same-origin' }).then(() => {
-            SwaggerUIBundle({
+            const ui = SwaggerUIBundle({
                 url: '/docs/openapi.yaml',
                 dom_id: '#swagger',
                 deepLinking: true,
                 docExpansion: 'list',
                 tryItOutEnabled: true,
+                // "Try it out" harus menuju server tempat halaman ini dibuka.
+                onComplete: () => ui.oas3Actions.setSelectedServer(window.location.origin),
                 requestInterceptor: (request) => {
                     const token = cookie('XSRF-TOKEN');
                     if (token) {

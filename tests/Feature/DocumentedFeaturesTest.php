@@ -178,10 +178,10 @@ class DocumentedFeaturesTest extends TestCase
         File::deleteDirectory($directory);
     }
 
-    public function test_swagger_tidak_terbuka_di_luar_development(): void
+    public function test_swagger_terbuka_untuk_publik(): void
     {
-        $this->get('/docs')->assertNotFound();
-        $this->get('/docs/openapi.yaml')->assertNotFound();
+        $this->get('/docs')->assertOk()->assertSee('swagger-ui');
+        $this->get('/docs/openapi.yaml')->assertOk();
     }
 
     public function test_header_keamanan(): void

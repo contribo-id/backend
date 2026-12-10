@@ -125,4 +125,4 @@ Buka <http://localhost:8000/docs> (pakai `localhost`, bukan `127.0.0.1`).
 - Untuk yang butuh login, klik **masuk dengan GitHub** di atas halaman, lalu buka lagi `/docs`. Cookie terkirim otomatis.
 - Webhook perlu tanda tangan, jadi ujinya lewat Postman.
 
-Halaman ini hanya ada saat `APP_ENV=local`.
+Di production halaman yang sama ada di <https://api.contribo.id/docs> dan terbuka untuk publik; **Execute** di sana mengubah data asli.
