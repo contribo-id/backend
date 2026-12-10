@@ -446,28 +446,18 @@ jobs:
         with: { php-version: '8.3', coverage: none }
       - run: composer install --no-dev --optimize-autoloader --no-interaction
       - run: mkdir -p storage/app && echo "${{ github.sha }}" > storage/app/deploy.flag
-      - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_HOST }}
-          username: ${{ secrets.FTP_USER }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          security: strict
-          server-dir: ./
-          exclude: |
-            **/.git*
-            **/.git*/**
-            tests/**
-            docs/**
-            .env*
-            storage/logs/**
-            storage/framework/**
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: Unggah lewat FTPS
+        run: lftp ...   # isi lengkap di .github/workflows/deploy.yml
 ```
 
 Catatan operasional:
 
 - Buat **akun FTP khusus** yang dikunci ke folder `contribo-api/`.
 - Pin action pihak ketiga ke **commit SHA** sebelum produksi.
+- Unggahan memakai `lftp` (6 file paralel). `vendor/` dikirim penuh hanya bila `composer.lock` berubah; penandanya `vendor/.composer-lock-hash` di server. Hapus file itu bila `vendor/` perlu diperiksa ulang.
+- File yang dihapus dari repo ikut dihapus di server hanya untuk `app/`, `config/`, `database/`, `resources/`, dan `routes/`.
+- Server FTP tidak mengirim sertifikat perantara; disediakan di `.github/certs/`.
 - Folder `storage/framework/{cache,sessions,views}` dan `storage/logs` dibuat manual sekali di server.
 - Bila sertifikat FTPS ditolak, pakai hostname server hosting sesuai sertifikatnya; jangan turunkan ke `security: loose`.
 - Deploy FTPS **tidak atomik**. Rilis di jam sepi.
