@@ -28,7 +28,7 @@ class GitHubAuthController
 
         $request->session()->put(self::FRONTEND_URL_SESSION_KEY, $frontendUrl);
 
-        return Socialite::driver('github')->scopes(['read:user', 'user:email'])->redirect();
+        return Socialite::driver('github')->scopes(['read:user', 'user:email', 'public_repo'])->redirect();
     }
 
     public function callback(Request $request, AccountLinker $linker)
@@ -51,7 +51,10 @@ class GitHubAuthController
             'name' => $github->getName() ?: $github->getNickname(),
             'email' => $github->getEmail(),
             'avatar_url' => $github->getAvatar(),
-        ])->save();
+        ]);
+        // Token (scope public_repo) dipakai membuatkan repo project atas nama user; tersimpan terenkripsi.
+        $user->github_token = $github->token;
+        $user->save();
 
         if ($user->suspended_at) {
             return $this->backToFrontend($request, 'error', 'suspended');

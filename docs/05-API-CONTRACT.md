@@ -87,6 +87,8 @@ Auth: **P** publik, **U** login, **O** sudah onboarding, **M** maintainer projec
 | PUT, DELETE | `projects/{slug}/follow` | O | |
 | GET, PUT | `projects/{slug}/checklist` | O | `completed_steps[]` (indeks) |
 | POST | `project-proposals` | O | `name`, `category`, `description` |
+| POST | `projects` | O | `title`, `summary`, `category`, `difficulty`, `tech_stack[]`. Membuat repo publik `{github_login}/{slug-title}` di akun GitHub user (README berisi ringkasan), project nonaktif sampai admin mengaktifkan, pembuat jadi maintainer. 409 `github_reauth_required` bila user belum memberi izin `public_repo`; 422 bila nama repo sudah ada. Respons: `repo_exists`, `repo_url`, `app_installed`, `install_url`, `readme_written` |
+| POST | `projects/{slug}/check-repo` | O | Maintainer/admin. Cek repo ada di GitHub dan GitHub App terpasang; menyimpan `github_installation_id`. Respons: `repo_exists`, `repo_url`, `app_installed`, `install_url` |
 
 ### Portofolio dan metrics
 

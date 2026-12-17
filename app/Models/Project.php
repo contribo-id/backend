@@ -23,9 +23,16 @@ class Project extends Model
         ];
     }
 
-    /** Semua project dilayani satu installation GitHub App (GITHUB_APP_INSTALLATION_ID di .env). */
+    /**
+     * Installation GitHub App yang melayani repo ini: milik pemilik repo bila sudah dipasang
+     * (kolom github_installation_id), selain itu installation org default (GITHUB_APP_INSTALLATION_ID).
+     */
     public function githubInstallationId(): ?int
     {
+        if ($this->github_installation_id) {
+            return (int) $this->github_installation_id;
+        }
+
         $installationId = config('services.github_app.installation_id');
 
         return $installationId ? (int) $installationId : null;

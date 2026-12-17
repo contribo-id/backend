@@ -78,8 +78,9 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.password'])->group(f
 
     // ---------- Butuh onboarding ----------
     Route::middleware('onboarded')->group(function () {
-        // User mendaftarkan project (nonaktif sampai admin mengaktifkan); admin juga bisa lewat POST /admin/projects.
+        // User mendaftarkan project: repo dibuat otomatis di akun GitHub-nya (nonaktif sampai admin mengaktifkan).
         Route::post('projects', [ProjectController::class, 'store'])->middleware('throttle:post');
+        Route::post('projects/{project}/check-repo', [ProjectController::class, 'checkRepo'])->middleware('throttle:post');
         Route::get('me/recommended-issues', [IssueController::class, 'recommended']);
         Route::post('issues/{issue}/claim', [ClaimController::class, 'store'])->middleware('throttle:claim');
         Route::delete('issues/{issue}/claim', [ClaimController::class, 'destroy']);

@@ -100,6 +100,8 @@ class ProfileController
             ...$user->only(['id', 'github_login', 'name', 'email', 'avatar_url', 'cv_url', 'role', 'level', 'profile_public']),
             'areas' => $user->areas ?? [],
             'onboarded' => $user->isOnboarded(),
+            // false untuk user lama yang belum memberi izin membuat repo; frontend meminta login GitHub ulang.
+            'github_repo_access' => ! empty($user->github_token),
             'maintained_project_ids' => $user->maintainedProjects()->pluck('projects.id'),
         ];
     }

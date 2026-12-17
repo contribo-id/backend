@@ -82,6 +82,22 @@ class GitHubClient
         return $body;
     }
 
+    /** Installation GitHub App pada repo ini, atau null bila App belum dipasang di sana. */
+    public function installationIdForRepo(string $fullName): ?int
+    {
+        $response = $this->asApp()->get("/repos/{$fullName}/installation");
+
+        return $response->successful() ? (int) $response->json('id') : null;
+    }
+
+    /** Alamat halaman pemasangan GitHub App (slug diambil dari GitHub, di-cache sehari). */
+    public function appInstallUrl(): ?string
+    {
+        $htmlUrl = Cache::remember('github:app-url', 86400, fn () => $this->asApp()->get('/app')->json('html_url'));
+
+        return $htmlUrl ? rtrim($htmlUrl, '/').'/installations/new' : null;
+    }
+
     /** Request yang diautentikasi sebagai GitHub App, dipakai untuk delivery webhook. */
     public function asApp(): PendingRequest
     {

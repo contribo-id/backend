@@ -17,7 +17,7 @@ class User extends Authenticatable
     // role, suspended_at, dan consented_at sengaja tidak fillable agar tidak bisa diisi dari request.
     protected $fillable = ['github_id', 'github_login', 'name', 'email', 'avatar_url', 'cv_url', 'areas', 'level', 'profile_public'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'github_token'];
 
     // Sama dengan default database, agar objek yang baru dibuat tidak bernilai null.
     protected $attributes = ['role' => 'user', 'level' => 'beginner', 'profile_public' => true];
@@ -25,6 +25,7 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'github_token' => 'encrypted',
             'areas' => 'array',
             'profile_public' => 'boolean',
             'consented_at' => 'datetime',

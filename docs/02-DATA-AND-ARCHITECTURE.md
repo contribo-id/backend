@@ -116,7 +116,7 @@ sequenceDiagram
 
 | Komponen | Fungsi | Izin |
 |---|---|---|
-| **OAuth App** (Socialite) | Login user biasa | `read:user`, `user:email` |
+| **OAuth App** (Socialite) | Login user biasa | `read:user`, `user:email`, `public_repo` (membuat repo project atas nama user; token disimpan terenkripsi di `users.github_token`) |
 | **Laravel Auth** | Login admin memakai email dan password yang di-hash (admin tidak perlu akun GitHub); sesi memakai cookie Sanctum | Tidak ada credential yang dikirim ke layanan pihak ketiga |
 | **GitHub App** (dipasang di organisasi contribo-id) | Webhook, sinkronisasi, redelivery | Repository: Metadata (read), Issues (read), Pull requests (read). Organization: Members (read) |
 

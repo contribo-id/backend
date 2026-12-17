@@ -62,7 +62,7 @@ class AccountTest extends TestCase
             'contribo.frontend_redirect_urls' => ['https://contribo.id', 'http://localhost:5173'],
         ]);
         $provider = \Mockery::mock();
-        $provider->shouldReceive('scopes')->once()->with(['read:user', 'user:email'])->andReturnSelf();
+        $provider->shouldReceive('scopes')->once()->with(['read:user', 'user:email', 'public_repo'])->andReturnSelf();
         $provider->shouldReceive('redirect')->once()->andReturn(redirect('https://github.com/login/oauth/authorize'));
         Socialite::shouldReceive('driver')->once()->with('github')->andReturn($provider);
 
@@ -78,7 +78,7 @@ class AccountTest extends TestCase
             'contribo.frontend_redirect_urls' => ['https://contribo.id', 'http://localhost:5173'],
         ]);
         $provider = \Mockery::mock();
-        $provider->shouldReceive('scopes')->once()->with(['read:user', 'user:email'])->andReturnSelf();
+        $provider->shouldReceive('scopes')->once()->with(['read:user', 'user:email', 'public_repo'])->andReturnSelf();
         $provider->shouldReceive('redirect')->once()->andReturn(redirect('https://github.com/login/oauth/authorize'));
         Socialite::shouldReceive('driver')->once()->with('github')->andReturn($provider);
 

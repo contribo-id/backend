@@ -8,46 +8,128 @@ use App\Http\Resources\ProjectResource;
 use App\Jobs\SyncProject;
 use App\Models\Project;
 use App\Models\ProjectTag;
+use App\Services\GitHub\GitHubClient;
+use App\Services\GitHub\UserRepositories;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /** Katalog project: daftar, filter, pencarian, halaman detail, dan pendaftaran project oleh user. */
 class ProjectController
 {
     /**
-     * User yang sudah onboarding mendaftarkan repo di org GitHub resmi. Project mulai nonaktif
-     * (tidak tampil di katalog) sampai admin mengaktifkannya; pembuat otomatis menjadi maintainer.
+     * User mendaftarkan project: repo publik dibuat otomatis di akun GitHub user (token OAuth
+     * dengan scope public_repo) dan README-nya berisi ringkasan. Project mulai nonaktif sampai
+     * admin mengaktifkannya; pembuat otomatis menjadi maintainer.
      */
-    public function store(Request $request)
+    public function store(Request $request, UserRepositories $repositories, GitHubClient $github)
     {
-        $org = preg_quote(config('contribo.github_org'), '/');
+        $user = $request->user();
         $data = $request->validate([
-            'full_name' => ['required', 'string', 'max:140', "regex:/^{$org}\\/[A-Za-z0-9._-]+$/", 'unique:projects,full_name'],
-            'title' => ['required', 'string', 'max:120'],
+            'title' => ['required', 'string', 'min:3', 'max:100'],
             'summary' => ['required', 'string', 'max:300'],
             'category' => ['required', Rule::in(config('contribo.categories'))],
             'difficulty' => ['required', Rule::in(config('contribo.levels'))],
-            'estimated_effort_hours' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'tech_stack' => ['nullable', 'array', 'max:15'],
             'tech_stack.*' => ['string', 'max:40'],
         ]);
 
-        $project = DB::transaction(function () use ($data, $request) {
-            $base = Str::slug(Str::after($data['full_name'], '/')) ?: 'project';
-            $slug = Project::where('slug', $base)->exists() ? $base.'-'.Str::lower(Str::random(4)) : $base;
+        if (! $user->github_token || ! $user->github_login) {
+            return response()->json(['message' => 'Izinkan akses GitHub dulu agar repo bisa dibuat.', 'code' => 'github_reauth_required'], 409);
+        }
 
-            $project = Project::create([...collect($data)->except('tech_stack')->all(), 'slug' => $slug, 'is_active' => false]);
+        $repoName = Str::limit(Str::slug($data['title']), 90, '') ?: 'project';
+        $fullName = "{$user->github_login}/{$repoName}";
+        if (Project::where('full_name', $fullName)->exists()) {
+            throw ValidationException::withMessages(['title' => 'Project dengan nama ini sudah terdaftar.']);
+        }
+
+        $repo = $repositories->create($user->github_token, $repoName, $data['summary']);
+        if (($repo['error'] ?? null) === 'exists') {
+            throw ValidationException::withMessages(['title' => 'Repo dengan nama ini sudah ada di akun GitHub Anda. Pakai nama lain.']);
+        }
+        if (($repo['error'] ?? null) === 'unauthorized') {
+            $user->forceFill(['github_token' => null])->save();
+
+            return response()->json(['message' => 'Izin GitHub tidak berlaku lagi. Izinkan akses GitHub ulang.', 'code' => 'github_reauth_required'], 409);
+        }
+        if (isset($repo['error'])) {
+            return response()->json(['message' => 'GitHub gagal membuat repo. Coba lagi sebentar lagi.', 'code' => 'github_failed'], 502);
+        }
+
+        $fullName = $repo['full_name'];
+        $readmeWritten = $repositories->writeReadme($user->github_token, $fullName, $data['title'], $data['summary']);
+
+        $project = DB::transaction(function () use ($data, $user, $fullName, $repo, $repoName) {
+            $slug = Project::where('slug', $repoName)->exists() ? $repoName.'-'.Str::lower(Str::random(4)) : $repoName;
+
+            $project = Project::create([
+                ...collect($data)->except('tech_stack')->all(),
+                'full_name' => $fullName,
+                'github_repo_id' => $repo['id'] ?? null,
+                'slug' => $slug,
+                'is_active' => false,
+            ]);
             MaintainerController::syncTags($project, $data['tech_stack'] ?? []);
-            $project->maintainers()->attach($request->user()->id);
+            $project->maintainers()->attach($user->id);
 
             return $project;
         });
 
+        $status = $this->repoStatus($project, $repositories, $github);
         SyncProject::dispatch($project->id);
 
-        return response()->json(['data' => $project->only(['id', 'slug', 'full_name', 'is_active'])], 201);
+        return response()->json(['data' => [
+            ...$project->only(['id', 'slug', 'full_name', 'is_active']),
+            ...$status,
+            'readme_written' => $readmeWritten,
+        ]], 201);
+    }
+
+    /**
+     * Tombol "Cek repo": memastikan repo ada di GitHub dan apakah GitHub App Contribo sudah
+     * dipasang di sana (supaya issue dan PR tersinkron lewat webhook). Hanya maintainer atau admin.
+     */
+    public function checkRepo(Request $request, Project $project, UserRepositories $repositories, GitHubClient $github)
+    {
+        abort_unless($request->user()->isAdmin() || $project->isMaintainer($request->user()), 403);
+
+        $status = $this->repoStatus($project, $repositories, $github);
+        if ($status['repo_exists']) {
+            SyncProject::dispatch($project->id);
+        }
+
+        return ['data' => $status];
+    }
+
+    /** Status repo + instalasi App; menyimpan id instalasi bila ditemukan. */
+    private function repoStatus(Project $project, UserRepositories $repositories, GitHubClient $github): array
+    {
+        $exists = $repositories->exists($project->full_name);
+        $installationId = null;
+        $installUrl = null;
+
+        if ($exists) {
+            try {
+                $installationId = $github->installationIdForRepo($project->full_name);
+                $installUrl = $installationId ? null : $github->appInstallUrl();
+            } catch (Throwable $e) {
+                report($e);
+            }
+            if ($installationId && (int) $project->github_installation_id !== $installationId) {
+                $project->update(['github_installation_id' => $installationId]);
+            }
+        }
+
+        return [
+            'repo_exists' => $exists,
+            'repo_url' => $project->repoUrl(),
+            'app_installed' => (bool) $installationId,
+            'install_url' => $installUrl,
+        ];
     }
 
     public function filters()
