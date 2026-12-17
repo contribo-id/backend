@@ -31,7 +31,7 @@ class AdminModerationController
     {
         $status = $request->validate(['status' => ['nullable', Rule::in(['open', 'resolved'])]])['status'] ?? 'open';
 
-        return Report::where('status', $status)->oldest()->paginate(20);
+        return Report::with('reporter:id,github_login')->where('status', $status)->oldest()->paginate(20);
     }
 
     public function resolve(Request $request, Report $report)

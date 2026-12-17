@@ -50,7 +50,7 @@ class PortfolioController
 
         return [
             'user' => [
-                ...$user->only(['github_login', 'name', 'avatar_url', 'cv_url']),
+                ...$user->only(['id', 'github_login', 'name', 'avatar_url', 'cv_url']),
                 'areas' => $user->areas ?? [],
                 'github_url' => "https://github.com/{$user->github_login}",
             ],
@@ -62,6 +62,7 @@ class PortfolioController
                 'title' => $pr->title,
                 'url' => $pr->url(),
                 'project' => $pr->project->title,
+                'project_slug' => $pr->project->slug,
                 'category' => $pr->project->category,
                 'merged_at' => $pr->merged_at,
                 'verified_by' => $pr->verifier?->github_login,
@@ -72,10 +73,12 @@ class PortfolioController
                 'awarded_at' => $b->awarded_at,
             ])->all(),
             'testimonials' => $user->testimonials()->whereNull('hidden_at')->with(['mentor', 'project'])->latest()->get()->map(fn ($t) => [
+                'id' => $t->id,
                 'body' => $t->body,
                 'is_recommendation' => $t->is_recommendation,
                 'mentor' => $t->mentor?->github_login,
                 'project' => $t->project->title,
+                'project_slug' => $t->project->slug,
                 'created_at' => $t->created_at,
             ])->all(),
         ];

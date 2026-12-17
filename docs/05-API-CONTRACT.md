@@ -92,7 +92,7 @@ Auth: **P** publik, **U** login, **O** sudah onboarding, **M** maintainer projec
 
 | Method | Path | Auth | Keterangan / body |
 |---|---|---|---|
-| GET | `users/{login}/portfolio` | P | Kontribusi terverifikasi, badge, testimoni, CV |
+| GET | `users/{login}/portfolio` | P | Kontribusi terverifikasi (dengan `project_slug`), badge, testimoni (dengan `id` dan `project_slug`), CV; `user.id` dipakai untuk melaporkan profil |
 | GET | `users/{login}/activity` | P | Heatmap |
 | GET | `metrics`, `projects/{slug}/metrics` | P | Contributor, merged/open PR, open issue, heatmap |
 | GET | `me/pull-requests` | U | Terbaru lebih dulu, tanpa filter |
@@ -131,13 +131,13 @@ Auth: **P** publik, **U** login, **O** sudah onboarding, **M** maintainer projec
 | PATCH | `maintainer/projects/{slug}` | M, A | Metadata, `tech_stack[]`, chat, `contribution_steps[]`, `mentoring_hours`, `office_hours` |
 | PUT | `maintainer/projects/{slug}/members` | M, A | `logins[]` |
 | POST | `maintainer/projects/{slug}/sync` | M, A | Sinkron dari GitHub |
-| GET, POST | `admin/projects` | A | `full_name`, `title`, `summary`, `category`, `difficulty`, `estimated_effort_hours`, `tech_stack[]` |
+| GET, POST | `admin/projects` | A | `full_name`, `title`, `summary`, `category`, `difficulty`, `estimated_effort_hours`, `tech_stack[]`; daftar (`GET`) memuat `maintainers` |
 | GET | `admin/dashboard` | A | Dashboard: jumlah user (total, baru, aktif 30 hari), project berjalan, keaktifan (PR, issue, klaim, forum, heatmap 90 hari), antrean moderasi, daftar project berjalan |
 | GET | `admin/users` | A | Daftar user terpaginasikan; tidak mengembalikan email |
 | PATCH | `admin/projects/{slug}` | A | `title`, `category`, `is_active` |
 | PUT | `admin/projects/{slug}/maintainers` | A | `logins[]` |
 | GET, PATCH | `admin/project-proposals[/{id}]` | A | `status`, `note` |
-| GET, PATCH | `admin/reports[/{id}]` | A | `action`: dismiss, hide, suspend |
+| GET, PATCH | `admin/reports[/{id}]` | A | `action`: dismiss, hide, suspend; daftar memuat `reporter.github_login` |
 | PATCH | `admin/users/{id}` | A | `suspended` |
 | POST, PATCH | `admin/learning/modules[/{slug}]` | A | `slug`, `title`, `summary`, `body`, `video_url`, `example_pr_url`, `position`, `is_published` |
 

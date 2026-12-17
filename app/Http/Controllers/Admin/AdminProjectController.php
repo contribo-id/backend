@@ -19,7 +19,8 @@ class AdminProjectController
 {
     public function index()
     {
-        return Project::with('tags')->orderBy('title')->paginate(50);
+        // Maintainer ikut dimuat agar panel admin menampilkan siapa yang sekarang mengelola project.
+        return Project::with(['tags', 'maintainers:id,github_login,name'])->orderBy('title')->paginate(50);
     }
 
     public function store(Request $request)

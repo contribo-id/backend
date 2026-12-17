@@ -61,10 +61,14 @@ class CommunityTest extends TestCase
         $spammer = User::factory()->onboarded()->create();
         $thread = $this->actingAs($spammer)->postJson("/api/v1/projects/{$project->slug}/threads", ['title' => 'Jual followers', 'body' => 'spam'])->json('data.id');
 
-        $report = $this->actingAs(User::factory()->onboarded()->create())
+        $reporter = User::factory()->onboarded()->create();
+        $report = $this->actingAs($reporter)
             ->postJson('/api/v1/reports', ['target_type' => 'thread', 'target_id' => $thread, 'reason' => 'spam'])->assertCreated()->json('data.id');
 
         $this->actingAs($spammer)->getJson('/api/v1/admin/reports')->assertForbidden();
+        $admin = User::factory()->admin()->create();
+        $this->actingAs($admin)->getJson('/api/v1/admin/reports')
+            ->assertOk()->assertJsonPath('data.0.reporter.github_login', $reporter->github_login);
         $this->actingAs(User::factory()->admin()->create())->patchJson("/api/v1/admin/reports/{$report}", ['action' => 'hide'])->assertOk();
         $this->getJson("/api/v1/threads/{$thread}")->assertNotFound();
     }
@@ -81,6 +85,12 @@ class CommunityTest extends TestCase
         $this->actingAs($admin)->postJson('/api/v1/admin/projects', [...$data, 'full_name' => 'orang-lain/demo'])->assertUnprocessable();
         $this->actingAs($admin)->postJson('/api/v1/admin/projects', [...$data, 'full_name' => 'contribo-id/demo'])
             ->assertCreated()->assertJsonPath('data.is_active', false);
+
+        // Daftar admin menampilkan maintainer yang sedang ditetapkan.
+        $maintainer = User::factory()->onboarded()->create();
+        $this->actingAs($admin)->putJson('/api/v1/admin/projects/demo/maintainers', ['logins' => [$maintainer->github_login]])->assertNoContent();
+        $this->actingAs($admin)->getJson('/api/v1/admin/projects')
+            ->assertOk()->assertJsonPath('data.0.maintainers.0.github_login', $maintainer->github_login);
 
         Queue::assertPushed(SyncProject::class);
         $this->assertDatabaseHas('project_tags', ['name' => 'react']);
@@ -110,7 +120,11 @@ class CommunityTest extends TestCase
 
         $this->getJson('/api/v1/users/mhs/portfolio')
             ->assertJsonCount(2, 'data.badges')
+            ->assertJsonPath('data.user.id', $student->id)
             ->assertJsonPath('data.testimonials.0.mentor', $mentor->github_login)
+            ->assertJsonPath('data.testimonials.0.id', $student->testimonials()->value('id'))
+            ->assertJsonPath('data.testimonials.0.project_slug', $project->slug)
+            ->assertJsonPath('data.contributions.0.project_slug', $project->slug)
             ->assertJsonPath('data.contributions.0.verified_by', $mentor->github_login);
 
         // Setelah dimoderasi, testimoni dan badge rekomendasi hilang dan tidak bisa dimunculkan lagi.
