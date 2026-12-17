@@ -78,7 +78,8 @@ Route::middleware(['auth:sanctum', 'account.active', 'admin.password'])->group(f
 
     // ---------- Butuh onboarding ----------
     Route::middleware('onboarded')->group(function () {
-        // Pembuatan project hanya oleh admin (POST /admin/projects). User mengusulkan lewat project-proposals.
+        // User mendaftarkan project (nonaktif sampai admin mengaktifkan); admin juga bisa lewat POST /admin/projects.
+        Route::post('projects', [ProjectController::class, 'store'])->middleware('throttle:post');
         Route::get('me/recommended-issues', [IssueController::class, 'recommended']);
         Route::post('issues/{issue}/claim', [ClaimController::class, 'store'])->middleware('throttle:claim');
         Route::delete('issues/{issue}/claim', [ClaimController::class, 'destroy']);

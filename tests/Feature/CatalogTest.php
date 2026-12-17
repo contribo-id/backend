@@ -6,6 +6,7 @@ use App\Models\Issue;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class CatalogTest extends TestCase
@@ -40,7 +41,7 @@ class CatalogTest extends TestCase
             ->assertJsonPath('data.maintainers.0.office_hours', 'Sabtu 10.00');
     }
 
-    public function test_user_biasa_tidak_bisa_membuat_project_hanya_admin(): void
+    public function test_user_mendaftarkan_project_nonaktif_dan_menjadi_maintainer(): void
     {
         $payload = [
             'full_name' => 'contribo-id/demo',
@@ -48,17 +49,24 @@ class CatalogTest extends TestCase
             'summary' => 'Contoh project.',
             'category' => 'web',
             'difficulty' => 'beginner',
+            'tech_stack' => ['React'],
         ];
+        Queue::fake();
+        $user = User::factory()->onboarded()->create();
 
-        // Jalur POST /projects untuk user sudah ditutup; pembuatan hanya lewat POST /admin/projects.
-        $this->actingAs(User::factory()->onboarded()->create())
-            ->postJson('/api/v1/projects', $payload)
-            ->assertStatus(405);
-        $this->actingAs(User::factory()->onboarded()->create())
-            ->postJson('/api/v1/admin/projects', $payload)
-            ->assertForbidden();
+        $this->postJson('/api/v1/projects', $payload)->assertUnauthorized();
+        $this->actingAs($user)->postJson('/api/v1/projects', [...$payload, 'full_name' => 'orang-lain/demo'])->assertUnprocessable();
+        $this->actingAs($user)->postJson('/api/v1/projects', $payload)
+            ->assertCreated()->assertJsonPath('data.is_active', false);
+        $this->actingAs($user)->postJson('/api/v1/projects', $payload)->assertUnprocessable();
 
-        $this->assertDatabaseCount('projects', 0);
+        $project = Project::firstWhere('full_name', 'contribo-id/demo');
+        $this->assertTrue($project->maintainers()->whereKey($user->id)->exists());
+        // Belum tampil di katalog sampai admin mengaktifkannya.
+        $this->getJson('/api/v1/projects/demo')->assertNotFound();
+        // User biasa tetap tidak bisa memakai jalur admin.
+        $this->actingAs($user)->postJson('/api/v1/admin/projects', [...$payload, 'full_name' => 'contribo-id/lain'])->assertForbidden();
+        Queue::assertPushed(\App\Jobs\SyncProject::class);
     }
 
     public function test_project_nonaktif_tidak_terlihat(): void

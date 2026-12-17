@@ -2,16 +2,54 @@
 
 namespace App\Http\Controllers\Catalog;
 
+use App\Http\Controllers\Maintainer\MaintainerController;
 use App\Http\Resources\IssueResource;
 use App\Http\Resources\ProjectResource;
+use App\Jobs\SyncProject;
 use App\Models\Project;
 use App\Models\ProjectTag;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
-/** Katalog project: daftar, filter, pencarian, dan halaman detail. */
+/** Katalog project: daftar, filter, pencarian, halaman detail, dan pendaftaran project oleh user. */
 class ProjectController
 {
+    /**
+     * User yang sudah onboarding mendaftarkan repo di org GitHub resmi. Project mulai nonaktif
+     * (tidak tampil di katalog) sampai admin mengaktifkannya; pembuat otomatis menjadi maintainer.
+     */
+    public function store(Request $request)
+    {
+        $org = preg_quote(config('contribo.github_org'), '/');
+        $data = $request->validate([
+            'full_name' => ['required', 'string', 'max:140', "regex:/^{$org}\\/[A-Za-z0-9._-]+$/", 'unique:projects,full_name'],
+            'title' => ['required', 'string', 'max:120'],
+            'summary' => ['required', 'string', 'max:300'],
+            'category' => ['required', Rule::in(config('contribo.categories'))],
+            'difficulty' => ['required', Rule::in(config('contribo.levels'))],
+            'estimated_effort_hours' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'tech_stack' => ['nullable', 'array', 'max:15'],
+            'tech_stack.*' => ['string', 'max:40'],
+        ]);
+
+        $project = DB::transaction(function () use ($data, $request) {
+            $base = Str::slug(Str::after($data['full_name'], '/')) ?: 'project';
+            $slug = Project::where('slug', $base)->exists() ? $base.'-'.Str::lower(Str::random(4)) : $base;
+
+            $project = Project::create([...collect($data)->except('tech_stack')->all(), 'slug' => $slug, 'is_active' => false]);
+            MaintainerController::syncTags($project, $data['tech_stack'] ?? []);
+            $project->maintainers()->attach($request->user()->id);
+
+            return $project;
+        });
+
+        SyncProject::dispatch($project->id);
+
+        return response()->json(['data' => $project->only(['id', 'slug', 'full_name', 'is_active'])], 201);
+    }
+
     public function filters()
     {
         return ['data' => [
