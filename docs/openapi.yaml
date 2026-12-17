@@ -30,11 +30,44 @@ paths:
       responses:
         "204":
           description: "Berhasil tanpa isi"
+  "/api/v1/csrf-token":
+    get:
+      tags:
+        - "Sistem dan autentikasi"
+      summary: "Ambil token CSRF untuk frontend localhost"
+      description: "Hanya tersedia untuk origin localhost yang di-allowlist. Token disimpan di memori frontend dan dikirim melalui X-CSRF-TOKEN."
+      security: []
+      responses:
+        "200":
+          description: "Token CSRF; respons tidak boleh disimpan cache."
+          headers:
+            Cache-Control:
+              schema:
+                type: "string"
+          content:
+            "application/json":
+              schema:
+                type: "object"
+                properties:
+                  token:
+                    type: "string"
+                required:
+                  - "token"
+        "404":
+          description: "Origin bukan frontend localhost yang di-allowlist."
   "/auth/github/redirect":
     get:
       tags:
         - "Sistem dan autentikasi"
       summary: "Mulai login GitHub (buka di browser, bukan Postman)"
+      description: "frontend_url hanya dipakai jika cocok persis dengan origin yang di-allowlist; nilai lain diabaikan dan FRONTEND_URL digunakan."
+      parameters:
+        - name: "frontend_url"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+          description: "Origin frontend lokal saat development."
       security: []
       responses:
         "302":
@@ -48,6 +81,41 @@ paths:
       responses:
         "302":
           description: "Redirect"
+  "/api/v1/admin/login":
+    post:
+      tags:
+        - "Sistem dan autentikasi"
+      summary: "Login admin dengan email dan password"
+      description: "Hanya akun admin aktif yang sudah memiliki password; admin tidak perlu akun GitHub. Login admin melalui GitHub OAuth ditolak. User biasa masuk lewat GitHub."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: "object"
+              properties:
+                email:
+                  type: "string"
+                  format: "email"
+                  maxLength: 190
+                password:
+                  type: "string"
+                  format: "password"
+              required:
+                - "email"
+                - "password"
+      responses:
+        "204":
+          description: "Berhasil; cookie sesi Sanctum dibuat dan diregenerasi."
+        "401":
+          description: "Email atau password admin salah."
+        "419":
+          description: "Cookie sesi atau CSRF tidak tersedia."
+        "422":
+          "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
   "/logout":
     post:
       tags:
@@ -391,6 +459,8 @@ paths:
           description: "Berhasil"
         "422":
           "$ref": "#/components/responses/E422"
+        "429":
+          "$ref": "#/components/responses/E429"
   "/api/v1/projects/{project}":
     get:
       tags:
@@ -407,7 +477,7 @@ paths:
           example: "backend"
       responses:
         "200":
-          description: "Berhasil"
+          description: "Detail project."
         "404":
           "$ref": "#/components/responses/E404"
   "/api/v1/projects/{project}/issues":
@@ -443,79 +513,6 @@ paths:
           description: "Berhasil"
         "404":
           "$ref": "#/components/responses/E404"
-        "422":
-          "$ref": "#/components/responses/E422"
-  "/api/v1/issues":
-    get:
-      tags:
-        - "Katalog"
-      summary: "Semua issue"
-      security: []
-      parameters:
-        - name: "category"
-          in: "query"
-          required: false
-          schema:
-            type: "string"
-            enum:
-              - "web"
-              - "mobile"
-              - "uiux"
-              - "data-ai"
-              - "devops"
-              - "tools"
-        - name: "difficulty"
-          in: "query"
-          required: false
-          schema:
-            type: "string"
-            enum:
-              - "beginner"
-              - "intermediate"
-              - "advanced"
-        - name: "tag"
-          in: "query"
-          required: false
-          schema:
-            type: "string"
-        - name: "q"
-          in: "query"
-          required: false
-          schema:
-            type: "string"
-        - name: "good_first_issue"
-          in: "query"
-          required: false
-          schema:
-            type: "integer"
-            enum:
-              - 0
-              - 1
-        - name: "available"
-          in: "query"
-          required: false
-          schema:
-            type: "integer"
-            enum:
-              - 0
-              - 1
-          description: "Default 1: belum diklaim"
-        - name: "per_page"
-          in: "query"
-          required: false
-          schema:
-            type: "integer"
-            minimum: 1
-            maximum: 50
-        - name: "page"
-          in: "query"
-          required: false
-          schema:
-            type: "integer"
-            minimum: 1
-      responses:
-        "200":
-          description: "Berhasil"
         "422":
           "$ref": "#/components/responses/E422"
   "/api/v1/issues/{issue}":
@@ -2050,6 +2047,45 @@ paths:
           "$ref": "#/components/responses/E404"
         "422":
           "$ref": "#/components/responses/E422"
+  "/api/v1/admin/dashboard":
+    get:
+      tags:
+        - "Admin"
+      summary: "Dashboard admin"
+      description: "Perlu login sebagai admin. Hanya membaca. Berisi jumlah user (total, baru, aktif 30 hari), project berjalan, keaktifan (PR, issue, klaim, forum, heatmap 90 hari), antrean moderasi, dan daftar project berjalan beserta keaktifannya."
+      responses:
+        "200":
+          description: "Objek data dengan kunci users, projects, activity, moderation, dan running_projects."
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
+  "/api/v1/admin/users":
+    get:
+      tags:
+        - "Admin"
+      summary: "Daftar pengguna"
+      description: "Perlu login sebagai admin. Data tidak mencakup alamat email."
+      parameters:
+        - name: "page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            minimum: 1
+        - name: "per_page"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+            default: 20
+      responses:
+        "200":
+          description: "Daftar pengguna terpaginasikan."
+        "401":
+          "$ref": "#/components/responses/E401"
+        "403":
+          "$ref": "#/components/responses/E403"
   "/api/v1/admin/users/{user}":
     patch:
       tags:

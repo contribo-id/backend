@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Exceptions\RateBudgetExceeded;
 use App\Jobs\AnalyzePullRequest;
+use App\Models\Activity;
 use App\Models\EmailLog;
 use App\Models\Issue;
 use App\Models\IssueClaim;
@@ -24,6 +25,61 @@ class DocumentedFeaturesTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_bisa_memantau_ringkasan_dan_daftar_pengguna(): void
+    {
+        $user = User::factory()->onboarded()->create(['role' => 'user']);
+        $admin = User::factory()->admin()->create();
+        config(['sanctum.stateful' => ['localhost:5173']]);
+        $this->withHeader('Origin', 'http://localhost:5173');
+        $this->withSession(['admin_password_authenticated' => true]);
+
+        $this->actingAs($admin)->getJson('/api/v1/admin/users')
+            ->assertOk()
+            ->assertJsonPath('data.0.role', 'admin')
+            ->assertJsonPath('data.1.role', 'user')
+            ->assertJsonMissingPath('data.0.email');
+
+        $this->actingAs($user)->getJson('/api/v1/admin/users')->assertForbidden();
+    }
+
+    public function test_dashboard_admin_menghitung_user_project_berjalan_dan_keaktifan(): void
+    {
+        $student = User::factory()->onboarded()->create(['role' => 'user']);
+        User::factory()->create(['role' => 'user', 'created_at' => now()->subDays(90)]);
+        $admin = User::factory()->admin()->create();
+
+        $running = Project::factory()->create(['title' => 'Aplikasi Berjalan']);
+        Project::factory()->create(['is_active' => false]);
+        $issue = Issue::factory()->create(['project_id' => $running->id]);
+        IssueClaim::create(['issue_id' => $issue->id, 'user_id' => $student->id, 'status' => 'active', 'expires_at' => now()->addDays(7)]);
+        $this->pullRequest($running, ['state' => 'merged', 'merged_at' => now()->subDays(2), 'author_user_id' => $student->id]);
+        Activity::create(['dedupe_key' => 'a1', 'project_id' => $running->id, 'actor_github_id' => 555, 'type' => 'pr_merged', 'occurred_at' => now()->subDay()]);
+
+        config(['sanctum.stateful' => ['localhost:5173']]);
+        $this->withHeader('Origin', 'http://localhost:5173');
+        $this->withSession(['admin_password_authenticated' => true]);
+
+        $this->actingAs($admin)->getJson('/api/v1/admin/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.users.total', 3)
+            ->assertJsonPath('data.users.regular', 2)
+            ->assertJsonPath('data.users.admins', 1)
+            ->assertJsonPath('data.users.new_30_days', 2)
+            ->assertJsonPath('data.users.active_30_days', 1)
+            ->assertJsonPath('data.projects.total', 2)
+            ->assertJsonPath('data.projects.running', 1)
+            ->assertJsonPath('data.projects.inactive', 1)
+            ->assertJsonPath('data.projects.with_activity_30_days', 1)
+            ->assertJsonPath('data.activity.open_issues', 1)
+            ->assertJsonPath('data.activity.merged_pull_requests_30_days', 1)
+            ->assertJsonPath('data.activity.active_claims', 1)
+            ->assertJsonPath('data.running_projects.0.title', 'Aplikasi Berjalan')
+            ->assertJsonPath('data.running_projects.0.activities_30_days', 1)
+            ->assertJsonCount(1, 'data.activity.heatmap');
+
+        $this->actingAs($student)->getJson('/api/v1/admin/dashboard')->assertForbidden();
+    }
+
     private function pullRequest(Project $project, array $overrides = []): PullRequest
     {
         static $number = 0;
@@ -40,6 +96,7 @@ class DocumentedFeaturesTest extends TestCase
 
     public function test_project_nonaktif_tidak_bisa_memverifikasi(): void
     {
+        config(['sanctum.stateful' => ['localhost:5173']]);
         $project = Project::factory()->create(['is_active' => false]);
         $maintainer = User::factory()->onboarded()->create();
         $pr = $this->pullRequest($project, ['state' => 'merged', 'merged_at' => now(), 'valid_by' => $maintainer->id]);
@@ -47,7 +104,9 @@ class DocumentedFeaturesTest extends TestCase
         app(VerificationService::class)->refresh($pr);
         $this->assertSame('pending', $pr->fresh()->verification_status);
 
-        $this->actingAs(User::factory()->admin()->create())
+        $this->withHeader('Origin', 'http://localhost:5173')
+            ->withSession(['admin_password_authenticated' => true])
+            ->actingAs(User::factory()->admin()->create())
             ->patchJson("/api/v1/admin/projects/{$project->slug}", ['is_active' => true])->assertOk();
         $this->assertSame('verified', $pr->fresh()->verification_status);
     }

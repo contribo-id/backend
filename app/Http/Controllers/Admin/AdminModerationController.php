@@ -14,6 +14,19 @@ use Illuminate\Validation\Rule;
 /** Alur moderasi: tinjau laporan lalu abaikan, sembunyikan konten, atau suspend akun. */
 class AdminModerationController
 {
+    public function users()
+    {
+        return User::query()
+            ->select(['id', 'github_login', 'name', 'avatar_url', 'role', 'areas', 'consented_at', 'suspended_at', 'created_at'])
+            ->withCount(['maintainedProjects', 'followedProjects'])
+            ->latest('id')
+            ->paginate(20)
+            ->through(fn (User $user) => [
+                ...$user->toArray(),
+                'onboarded' => $user->isOnboarded(),
+            ]);
+    }
+
     public function reports(Request $request)
     {
         $status = $request->validate(['status' => ['nullable', Rule::in(['open', 'resolved'])]])['status'] ?? 'open';

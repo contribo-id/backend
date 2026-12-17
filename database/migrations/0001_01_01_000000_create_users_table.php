@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('email', 190)->nullable();
             $table->string('avatar_url')->nullable();
             $table->string('cv_url')->nullable();
-            $table->string('role', 20)->default('contributor');
+            $table->string('role', 20)->default('user');
             $table->json('areas')->nullable();
             $table->string('level', 20)->default('beginner');
             $table->boolean('profile_public')->default(true);

@@ -1,10 +1,26 @@
 <?php
 
 /** Aturan bisnis contribo. Ubah di sini, bukan di controller. */
-return [
-    'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
+$frontendUrl = rtrim(env('FRONTEND_URL', 'http://localhost:5173'), '/');
+$frontendRedirectUrls = array_values(array_unique(array_filter(array_map(
+    static fn (string $url): string => rtrim(trim($url), '/'),
+    array_merge(
+        [$frontendUrl],
+        // localhost hanya default di lingkungan lokal; di produksi harus diisi eksplisit lewat .env.
+        explode(',', env('FRONTEND_REDIRECT_URLS', env('APP_ENV', 'production') === 'production' ? '' : 'http://localhost:5173')),
+    ),
+))));
+$localFrontendOrigins = array_values(array_filter(
+    $frontendRedirectUrls,
+    static fn (string $url): bool => in_array(parse_url($url, PHP_URL_HOST), ['localhost', '127.0.0.1'], true),
+));
 
-    // Hanya repo milik organisasi ini yang boleh didaftarkan (docs/01).
+return [
+    'frontend_url' => $frontendUrl,
+    'frontend_redirect_urls' => $frontendRedirectUrls,
+    'local_frontend_origins' => $localFrontendOrigins,
+
+    // Project yang dibuat admin dibatasi ke organisasi ini; user menghubungkan repo sendiri.
     'github_org' => env('GITHUB_ORG', 'contribo-id'),
 
     // true di shared hosting (tanpa worker): scheduler yang menguras queue.

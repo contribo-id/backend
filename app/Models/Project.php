@@ -23,6 +23,14 @@ class Project extends Model
         ];
     }
 
+    /** Semua project dilayani satu installation GitHub App (GITHUB_APP_INSTALLATION_ID di .env). */
+    public function githubInstallationId(): ?int
+    {
+        $installationId = config('services.github_app.installation_id');
+
+        return $installationId ? (int) $installationId : null;
+    }
+
     public function getRouteKeyName(): string
     {
         return 'slug';

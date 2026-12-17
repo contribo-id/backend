@@ -11,7 +11,9 @@ use App\Services\Ops\MetricsSnapshotter;
 use App\Services\Ops\QuotaCheck;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 
@@ -52,6 +54,94 @@ Artisan::command('contribo:make-admin {login : username GitHub}', function () {
     $user->forceFill(['role' => 'admin'])->save();
     $this->info("{$user->github_login} sekarang admin.");
 })->purpose('Jadikan user sebagai admin');
+
+// Admin masuk dengan email + password. Argumen boleh email atau username GitHub (admin lama).
+Artisan::command('contribo:set-admin-password {identity : email admin atau username GitHub}', function () {
+    $identity = mb_strtolower($this->argument('identity'));
+    $admins = User::query()
+        ->where('role', 'admin')
+        ->where(fn ($query) => $query
+            ->whereRaw('LOWER(email) = ?', [$identity])
+            ->orWhereRaw('LOWER(github_login) = ?', [$identity]))
+        ->limit(2)
+        ->get();
+    $user = $admins->count() === 1 ? $admins->first() : null;
+
+    if (! $user) {
+        $this->error('Admin tidak ditemukan atau email/username tidak unik.');
+
+        return 1;
+    }
+
+    $password = $this->secret('Password baru (minimal 12 karakter)');
+    $confirmation = $this->secret('Ulangi password');
+
+    if (! is_string($password) || mb_strlen($password) < 12) {
+        $this->error('Password harus minimal 12 karakter.');
+
+        return 1;
+    }
+
+    if (! is_string($confirmation) || ! hash_equals($password, $confirmation)) {
+        $this->error('Konfirmasi password tidak cocok.');
+
+        return 1;
+    }
+
+    $user->forceFill(['password' => Hash::make($password)])->save();
+    DB::table('sessions')->where('user_id', $user->id)->delete();
+    $this->info('Password login admin untuk '.($user->email ?? $user->github_login).' berhasil diperbarui.');
+
+    return 0;
+})->purpose('Atur atau reset password admin tanpa menampilkan password di terminal');
+
+// Membuat akun admin baru yang tidak terhubung ke GitHub (lingkungan lokal/dev dengan terminal).
+// Di hosting tanpa SSH, admin pertama dibuat lewat phpMyAdmin (lihat docs/02-DATA-AND-ARCHITECTURE.md).
+Artisan::command('contribo:create-admin {email : email admin} {--name=Admin : nama tampilan}', function () {
+    $email = mb_strtolower(trim($this->argument('email')));
+
+    if (! filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 190) {
+        $this->error('Email tidak valid.');
+
+        return 1;
+    }
+
+    if (User::where('role', 'admin')->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+        $this->error('Admin dengan email ini sudah ada. Gunakan contribo:set-admin-password.');
+
+        return 1;
+    }
+
+    $password = $this->secret('Password admin (minimal 12 karakter)');
+    $confirmation = $this->secret('Ulangi password');
+
+    if (! is_string($password) || mb_strlen($password) < 12) {
+        $this->error('Password harus minimal 12 karakter.');
+
+        return 1;
+    }
+
+    if (! is_string($confirmation) || ! hash_equals($password, $confirmation)) {
+        $this->error('Konfirmasi password tidak cocok.');
+
+        return 1;
+    }
+
+    // role, password, dan consented_at tidak fillable (sengaja), jadi diisi lewat forceFill.
+    // consented_at + areas membuat akun dianggap sudah onboarding, sama seperti admin di factory.
+    (new User)->forceFill([
+        'name' => $this->option('name'),
+        'email' => $email,
+        'role' => 'admin',
+        'password' => Hash::make($password),
+        'areas' => ['web'],
+        'consented_at' => now(),
+    ])->save();
+
+    $this->info("Admin {$email} dibuat. Masuk lewat halaman /admin/login.");
+
+    return 0;
+})->purpose('Buat akun admin baru (email + password) tanpa akun GitHub');
 
 Artisan::command('mail:claim-reminders', function (Reminders $reminders) {
     $this->info($reminders->claims().' pengingat klaim.');

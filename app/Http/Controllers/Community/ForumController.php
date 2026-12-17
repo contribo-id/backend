@@ -47,6 +47,7 @@ class ForumController
             'author' => $thread->user()->value('github_login'),
             'is_locked' => $thread->is_locked,
             'created_at' => $thread->created_at,
+            'project' => $thread->project()->select(['id', 'slug', 'title'])->first(),
             'replies' => $this->tree($replies),
         ]];
     }

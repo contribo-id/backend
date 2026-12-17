@@ -54,6 +54,9 @@ class CommunityTest extends TestCase
 
     public function test_laporan_dan_moderasi(): void
     {
+        config(['sanctum.stateful' => ['localhost:5173']]);
+        $this->withHeader('Origin', 'http://localhost:5173');
+        $this->withSession(['admin_password_authenticated' => true]);
         $project = Project::factory()->create();
         $spammer = User::factory()->onboarded()->create();
         $thread = $this->actingAs($spammer)->postJson("/api/v1/projects/{$project->slug}/threads", ['title' => 'Jual followers', 'body' => 'spam'])->json('data.id');
@@ -68,6 +71,9 @@ class CommunityTest extends TestCase
 
     public function test_admin_mendaftarkan_project_dan_hanya_dari_organisasi(): void
     {
+        config(['sanctum.stateful' => ['localhost:5173']]);
+        $this->withHeader('Origin', 'http://localhost:5173');
+        $this->withSession(['admin_password_authenticated' => true]);
         Queue::fake();
         $admin = User::factory()->admin()->create();
         $data = ['title' => 'Demo', 'summary' => 'Contoh', 'category' => 'web', 'difficulty' => 'beginner', 'tech_stack' => ['React']];
@@ -82,6 +88,9 @@ class CommunityTest extends TestCase
 
     public function test_verifikasi_testimoni_dan_badge(): void
     {
+        config(['sanctum.stateful' => ['localhost:5173']]);
+        $this->withHeader('Origin', 'http://localhost:5173');
+        $this->withSession(['admin_password_authenticated' => true]);
         $project = Project::factory()->create();
         $mentor = User::factory()->onboarded()->create();
         $student = User::factory()->onboarded()->create(['github_login' => 'mhs']);

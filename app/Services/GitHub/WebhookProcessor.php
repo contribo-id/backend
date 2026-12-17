@@ -24,10 +24,18 @@ class WebhookProcessor
     /** @return bool false bila event diabaikan */
     public function process(string $event, array $payload): bool
     {
-        $project = $this->project($payload['repository'] ?? []);
+        $repository = $payload['repository'] ?? [];
+        $project = $this->project($repository);
         if (! $project) {
             return false;
         }
+
+        $installationId = data_get($payload, 'installation.id');
+        $expectedInstallationId = $project->githubInstallationId();
+        if (! is_numeric($installationId) || ! $expectedInstallationId || (int) $installationId !== $expectedInstallationId) {
+            return false;
+        }
+        $project->update(['github_repo_id' => $repository['id']]);
 
         return match ($event) {
             'pull_request' => $this->pullRequest($project, $payload),
@@ -45,11 +53,8 @@ class WebhookProcessor
             return null;
         }
 
-        $project = Project::where('github_repo_id', $repository['id'])->first()
+        return Project::where('github_repo_id', $repository['id'])->first()
             ?? Project::where('full_name', $repository['full_name'])->whereNull('github_repo_id')->first();
-        $project?->update(['github_repo_id' => $repository['id']]);
-
-        return $project;
     }
 
     private function pullRequest(Project $project, array $payload): bool

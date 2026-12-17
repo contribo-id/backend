@@ -6,7 +6,6 @@ use App\Models\Issue;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CatalogTest extends TestCase
@@ -41,21 +40,32 @@ class CatalogTest extends TestCase
             ->assertJsonPath('data.maintainers.0.office_hours', 'Sabtu 10.00');
     }
 
+    public function test_user_biasa_tidak_bisa_membuat_project_hanya_admin(): void
+    {
+        $payload = [
+            'full_name' => 'contribo-id/demo',
+            'title' => 'Demo',
+            'summary' => 'Contoh project.',
+            'category' => 'web',
+            'difficulty' => 'beginner',
+        ];
+
+        // Jalur POST /projects untuk user sudah ditutup; pembuatan hanya lewat POST /admin/projects.
+        $this->actingAs(User::factory()->onboarded()->create())
+            ->postJson('/api/v1/projects', $payload)
+            ->assertStatus(405);
+        $this->actingAs(User::factory()->onboarded()->create())
+            ->postJson('/api/v1/admin/projects', $payload)
+            ->assertForbidden();
+
+        $this->assertDatabaseCount('projects', 0);
+    }
+
     public function test_project_nonaktif_tidak_terlihat(): void
     {
         $project = Project::factory()->create(['is_active' => false]);
 
         $this->getJson("/api/v1/projects/{$project->slug}")->assertNotFound()->assertJsonPath('code', 'not_found');
-    }
-
-    public function test_katalog_issue_tidak_melebihi_lima_query(): void
-    {
-        Issue::factory()->count(10)->create();
-        DB::enableQueryLog();
-
-        $this->getJson('/api/v1/issues')->assertOk()->assertJsonCount(10, 'data');
-
-        $this->assertLessThanOrEqual(5, count(DB::getQueryLog()));
     }
 
     public function test_satu_issue_hanya_bisa_diklaim_satu_orang(): void

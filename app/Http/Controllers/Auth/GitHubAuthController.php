@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Http\Middleware\EnsureAdminPasswordSession;
 use App\Models\User;
 use App\Services\Portfolio\AccountLinker;
 use Illuminate\Http\Request;
@@ -9,18 +10,31 @@ use Illuminate\Support\Facades\Auth;
 use Laravel\Socialite\Facades\Socialite;
 use Throwable;
 
-/** Login lewat OAuth GitHub. Token pengguna hanya dipakai sekali untuk membaca profil. */
+/** Login user lewat OAuth GitHub. Admin memakai autentikasi password lokal Laravel. */
 class GitHubAuthController
 {
-    public function redirect()
+    private const FRONTEND_URL_SESSION_KEY = 'contribo.oauth.frontend_url';
+
+    public function redirect(Request $request)
     {
+        $requestedFrontendUrl = $request->query('frontend_url');
+        $frontendUrl = is_string($requestedFrontendUrl)
+            ? rtrim($requestedFrontendUrl, '/')
+            : null;
+
+        if (! $frontendUrl || ! in_array($frontendUrl, config('contribo.frontend_redirect_urls', []), true)) {
+            $frontendUrl = rtrim(config('contribo.frontend_url'), '/');
+        }
+
+        $request->session()->put(self::FRONTEND_URL_SESSION_KEY, $frontendUrl);
+
         return Socialite::driver('github')->scopes(['read:user', 'user:email'])->redirect();
     }
 
     public function callback(Request $request, AccountLinker $linker)
     {
         if ($request->has('error')) {
-            return $this->backToFrontend('error', 'denied');
+            return $this->backToFrontend($request, 'error', 'denied');
         }
 
         try {
@@ -28,7 +42,7 @@ class GitHubAuthController
         } catch (Throwable $e) {
             report($e);
 
-            return $this->backToFrontend('error', 'failed');
+            return $this->backToFrontend($request, 'error', 'failed');
         }
 
         $user = User::firstOrNew(['github_id' => $github->getId()]);
@@ -40,16 +54,21 @@ class GitHubAuthController
         ])->save();
 
         if ($user->suspended_at) {
-            return $this->backToFrontend('error', 'suspended');
+            return $this->backToFrontend($request, 'error', 'suspended');
+        }
+
+        if ($user->isAdmin()) {
+            return $this->backToFrontend($request, 'error', 'admin_password_required');
         }
 
         // PR yang dikirim sebelum mendaftar ditautkan ke akun ini.
         $linker->link($user);
 
+        $request->session()->forget(EnsureAdminPasswordSession::SESSION_KEY);
         Auth::login($user);
         $request->session()->regenerate();
 
-        return $this->backToFrontend('ok');
+        return $this->backToFrontend($request, 'ok');
     }
 
     public function logout(Request $request)
@@ -61,11 +80,21 @@ class GitHubAuthController
         return response()->noContent();
     }
 
-    // Tujuan redirect selalu dari konfigurasi, tidak pernah dari parameter request.
-    private function backToFrontend(string $status, ?string $reason = null)
+    private function backToFrontend(Request $request, string $status, ?string $reason = null)
     {
+        $frontendUrl = $request->session()->pull(self::FRONTEND_URL_SESSION_KEY);
+        $allowedUrls = config('contribo.frontend_redirect_urls', []);
+
+        if (! is_string($frontendUrl) || ! in_array($frontendUrl, $allowedUrls, true)) {
+            $frontendUrl = rtrim(config('contribo.frontend_url'), '/');
+        }
+
+        if (in_array($frontendUrl, config('contribo.local_frontend_origins', []), true)) {
+            config(['session.same_site' => 'none']);
+        }
+
         $query = http_build_query(array_filter(['status' => $status, 'reason' => $reason]));
 
-        return redirect()->away(rtrim(config('contribo.frontend_url'), '/')."/auth/callback?{$query}");
+        return redirect()->away($frontendUrl."/auth/callback?{$query}");
     }
 }

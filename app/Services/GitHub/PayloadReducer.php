@@ -15,6 +15,7 @@ class PayloadReducer
         return array_filter([
             'action' => $payload['action'] ?? null,
             'repository' => isset($payload['repository']) ? self::pick($payload['repository'], ['id', 'full_name', 'private']) : null,
+            'installation' => isset($payload['installation']) ? self::pick($payload['installation'], ['id']) : null,
             'sender' => isset($payload['sender']) ? self::pick($payload['sender'], ['id', 'login']) : null,
             'label' => isset($payload['label']) ? self::pick($payload['label'], ['name']) : null,
             'pull_request' => isset($payload['pull_request']) ? self::pullRequest($payload['pull_request']) : null,

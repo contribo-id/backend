@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Account\NotificationController;
 use App\Http\Controllers\Account\ProfileController;
+use App\Http\Controllers\Auth\AdminPasswordAuthController;
+use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminModerationController;
 use App\Http\Controllers\Admin\AdminProjectController;
 use App\Http\Controllers\Catalog\ChecklistController;
@@ -20,15 +22,24 @@ use App\Http\Controllers\Moderation\ReportController;
 use App\Http\Controllers\Portfolio\PortfolioController;
 use App\Http\Controllers\Portfolio\TestimonialController;
 use App\Http\Middleware\VerifyGitHubSignature;
+use App\Http\Middleware\SetLocalFrontendSessionCookiePolicy;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Semua path di sini otomatis berawalan /api/v1 (lihat bootstrap/app.php).
 
 Route::get('health', HealthController::class)->withoutMiddleware('throttle:api');
+Route::get('csrf-token', function (Request $request) {
+    abort_unless(SetLocalFrontendSessionCookiePolicy::isLocalFrontendRequest($request), 404);
+
+    return response()->json(['token' => $request->session()->token()])
+        ->header('Cache-Control', 'no-store, private');
+})->middleware('throttle:auth');
 
 Route::post('webhooks/github', WebhookController::class)
     ->withoutMiddleware('throttle:api')
     ->middleware(['throttle:webhook', VerifyGitHubSignature::class]);
+Route::post('admin/login', [AdminPasswordAuthController::class, 'store'])->middleware('throttle:auth');
 
 // ---------- Publik ----------
 Route::get('filters', [ProjectController::class, 'filters']);
@@ -40,7 +51,6 @@ Route::middleware('project.active')->group(function () {
     Route::get('projects/{project}/threads', [ForumController::class, 'index']);
 });
 Route::get('threads/{thread}', [ForumController::class, 'show']);
-Route::get('issues', [IssueController::class, 'index']);
 Route::get('issues/{issue}', [IssueController::class, 'show']);
 Route::get('users/{login}/portfolio', [PortfolioController::class, 'show']);
 Route::get('users/{login}/activity', [MetricsController::class, 'user']);
@@ -50,7 +60,7 @@ Route::get('learning/modules', [LearningController::class, 'index']);
 Route::get('learning/modules/{module}', [LearningController::class, 'show']);
 
 // ---------- Butuh login ----------
-Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
+Route::middleware(['auth:sanctum', 'account.active', 'admin.password'])->group(function () {
     Route::get('me', [ProfileController::class, 'show']);
     Route::patch('me', [ProfileController::class, 'update']);
     Route::delete('me', [ProfileController::class, 'destroy'])->middleware('throttle:auth');
@@ -68,6 +78,7 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
 
     // ---------- Butuh onboarding ----------
     Route::middleware('onboarded')->group(function () {
+        // Pembuatan project hanya oleh admin (POST /admin/projects). User mengusulkan lewat project-proposals.
         Route::get('me/recommended-issues', [IssueController::class, 'recommended']);
         Route::post('issues/{issue}/claim', [ClaimController::class, 'store'])->middleware('throttle:claim');
         Route::delete('issues/{issue}/claim', [ClaimController::class, 'destroy']);
@@ -105,6 +116,8 @@ Route::middleware(['auth:sanctum', 'account.active'])->group(function () {
 
     // ---------- Admin ----------
     Route::prefix('admin')->middleware('admin')->group(function () {
+        Route::get('dashboard', AdminDashboardController::class);
+        Route::get('users', [AdminModerationController::class, 'users']);
         Route::get('projects', [AdminProjectController::class, 'index']);
         Route::post('projects', [AdminProjectController::class, 'store']);
         Route::patch('projects/{project}', [AdminProjectController::class, 'update']);

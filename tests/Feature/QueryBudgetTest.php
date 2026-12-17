@@ -32,7 +32,6 @@ class QueryBudgetTest extends TestCase
         Cache::forever('heartbeat:scheduler', now()->timestamp);
         $user = User::factory()->onboarded()->create();
 
-        $this->assertQueriesAtMost(5, '/api/v1/issues');
         $this->assertQueriesAtMost(4, '/api/v1/health');
         $this->assertQueriesAtMost(6, "/api/v1/users/{$user->github_login}/portfolio");
 

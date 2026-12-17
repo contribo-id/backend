@@ -26,7 +26,13 @@ class AnalyzePullRequest implements ShouldQueue
         }
 
         try {
-            $files = $client->get("/repos/{$pr->project->full_name}/pulls/{$pr->number}/files", ['per_page' => 100], critical: false, cache: false);
+            $files = $client->get(
+                "/repos/{$pr->project->full_name}/pulls/{$pr->number}/files",
+                ['per_page' => 100],
+                critical: false,
+                cache: false,
+                installationId: $pr->project->githubInstallationId(),
+            );
         } catch (RateBudgetExceeded) {
             $this->release(3600);
 

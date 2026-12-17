@@ -44,6 +44,7 @@ Spesifikasi OpenAPI: [openapi.yaml](openapi.yaml). Cara uji: [06 Testing Postman
 | 403 | `forbidden` | Tidak berhak |
 | 403 | `consent_required` | Onboarding belum selesai |
 | 403 | `account_suspended` | Akun disuspend |
+| 403 | `admin_password_required` | Admin harus masuk melalui login password |
 | 404 | `not_found` | Tidak ada, atau disembunyikan |
 | 409 | `issue_already_claimed` | Ada klaim aktif lain |
 | 409 | `claim_limit_reached` | Sudah 2 klaim aktif |
@@ -61,7 +62,9 @@ Auth: **P** publik, **U** login, **O** sudah onboarding, **M** maintainer projec
 | Method | Path | Auth | Keterangan / body |
 |---|---|---|---|
 | GET | `/sanctum/csrf-cookie`, `/auth/github/redirect`, `/auth/github/callback` | P | Tanpa prefix |
+| GET | `/api/v1/csrf-token` | P | Hanya untuk origin localhost yang di-allowlist; token CSRF untuk development, `Cache-Control: no-store` |
 | POST | `/logout` | U | Tanpa prefix |
+| POST | `admin/login` | P | `email`, `password` (admin tidak perlu akun GitHub); sukses `204`, sesi Sanctum diregenerasi, maks. 10 percobaan/menit per IP |
 | GET | `me` | U | Profil sendiri |
 | PATCH | `me` | U | `consent`, `areas[]` (1–2), `level`, `profile_public`, `cv_url` |
 | DELETE | `me` | U | `confirm_login` |
@@ -77,7 +80,6 @@ Auth: **P** publik, **U** login, **O** sudah onboarding, **M** maintainer projec
 | GET | `projects` | P | `q`, `category`, `difficulty`, `tags[]`, `good_first_issue`, `per_page` |
 | GET | `projects/{slug}` | P | Metadata, tautan, panduan, chat, maintainer, office hours |
 | GET | `projects/{slug}/issues` | P | `good_first_issue` |
-| GET | `issues` | P | `category`, `difficulty`, `tag`, `q`, `good_first_issue`, `available` |
 | GET | `issues/{id}` | P | |
 | POST, DELETE | `issues/{id}/claim` | O | Maks. 2 aktif, 7 hari |
 | GET | `me/claims`, `me/follows` | U | |
@@ -130,6 +132,8 @@ Auth: **P** publik, **U** login, **O** sudah onboarding, **M** maintainer projec
 | PUT | `maintainer/projects/{slug}/members` | M, A | `logins[]` |
 | POST | `maintainer/projects/{slug}/sync` | M, A | Sinkron dari GitHub |
 | GET, POST | `admin/projects` | A | `full_name`, `title`, `summary`, `category`, `difficulty`, `estimated_effort_hours`, `tech_stack[]` |
+| GET | `admin/dashboard` | A | Dashboard: jumlah user (total, baru, aktif 30 hari), project berjalan, keaktifan (PR, issue, klaim, forum, heatmap 90 hari), antrean moderasi, daftar project berjalan |
+| GET | `admin/users` | A | Daftar user terpaginasikan; tidak mengembalikan email |
 | PATCH | `admin/projects/{slug}` | A | `title`, `category`, `is_active` |
 | PUT | `admin/projects/{slug}/maintainers` | A | `logins[]` |
 | GET, PATCH | `admin/project-proposals[/{id}]` | A | `status`, `note` |
@@ -154,23 +158,31 @@ sequenceDiagram
     participant A as api.contribo.id
     participant G as GitHub
 
-    W->>A: navigasi ke /auth/github/redirect
+    W->>A: navigasi ke /auth/github/redirect?frontend_url=origin-lokal (development)
     A->>G: redirect OAuth (state disimpan di sesi)
     G->>A: /auth/github/callback?code&state
     A->>A: buat atau perbarui user, tautkan PR lama, regenerasi sesi
-    A->>W: redirect ke /auth/callback?status=ok
+    A->>W: redirect ke callback frontend yang di-allowlist
     W->>A: GET /api/v1/me (credentials include)
     A->>W: data user
 ```
 
-- Gagal login: redirect ke `https://contribo.id/auth/callback?status=error&reason=denied|no_email|suspended|failed`.
-- Tujuan redirect selalu `FRONTEND_URL`, tidak pernah dari parameter request.
-- Sebelum `POST`/`PATCH`/`PUT`/`DELETE`, panggil `GET /sanctum/csrf-cookie`, lalu kirim header `X-XSRF-TOKEN`.
+- Login admin: ambil cookie CSRF, kirim `POST /api/v1/admin/login` dengan `email` dan `password`, lalu panggil `GET /api/v1/me`. Hanya akun admin aktif yang sudah diberi password dapat masuk; login GitHub untuk akun ber-role admin ditolak.
+- Password admin diatur melalui `php artisan contribo:set-admin-password <login>`. Password dimasukkan melalui prompt tersembunyi, minimal 12 karakter, disimpan sebagai hash Laravel, dan sesi lama dicabut. Tidak ada endpoint pendaftaran/reset password publik.
+- Login GitHub ditolak untuk akun ber-role admin: redirect dengan `reason=admin_password_required`.
+- Login GitHub dari development mengirim `frontend_url` berisi origin frontend lokal. Backend hanya memakai nilai yang cocok persis dengan `FRONTEND_URL` atau `FRONTEND_REDIRECT_URLS`; nilai lain fallback ke `FRONTEND_URL`, sehingga parameter tidak menjadi open redirect.
+- Gagal login GitHub mengembalikan browser ke callback frontend yang dipilih dengan `status=error&reason=denied|no_email|suspended|failed`.
+- Sebelum `POST`/`PATCH`/`PUT`/`DELETE`, frontend production mengambil cookie melalui `GET /sanctum/csrf-cookie` dan mengirim `X-XSRF-TOKEN`. Frontend localhost mengambil token lewat `GET /api/v1/csrf-token` dan mengirim `X-CSRF-TOKEN`; token hanya disimpan di memori frontend.
 
 ```ts
 // src/lib/api.ts (contribo-web)
+const DEFAULT_API_URL = 'https://api.contribo.id';
+const configuredApiUrl = import.meta.env.DEV
+  ? DEFAULT_API_URL
+  : (import.meta.env.VITE_API_URL ?? DEFAULT_API_URL);
+
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL,
+  baseURL: configuredApiUrl,
   withCredentials: true,
   withXSRFToken: true,
   headers: { Accept: 'application/json' },
@@ -205,8 +217,9 @@ Teks body issue, PR, dan komentar tidak disimpan; hanya mention dan nomor issue 
 | Project nonaktif | Tidak bisa memverifikasi PR baru; yang sudah terverifikasi tetap ada |
 | Penanda kualitas | `quality_flags` dari daftar file, dibaca sekali setelah merge |
 | Email | Pengingat klaim 2 hari sebelum berakhir, ringkasan maintainer harian; maks. 40/jam, berhenti di 180/hari |
-| Project baru | Hanya repo organisasi `GITHUB_ORG`; nonaktif sampai diaktifkan admin |
-| Admin pertama | `php artisan contribo:make-admin <login>`, atau phpMyAdmin di cPanel |
+| Role | Hanya `user` dan `admin`; hak maintainer diberikan per project melalui relasi `project_maintainers`, bukan role global |
+| Project baru | User onboarded hanya dapat mendaftarkan repo GitHub miliknya yang publik dan aktif; project langsung tampil dan pengirim menjadi maintainer. Sinkronisasi issue/PR dimulai setelah pemilik memasang GitHub App |
+| Admin pertama | `php artisan contribo:make-admin <login>`, lalu `php artisan contribo:set-admin-password <login>` |
 
 ## 6. Belum Dibuat
 

@@ -26,7 +26,7 @@ flowchart LR
     M["Maintainer"]
     R["Rekruter"]
     C["contribo.id platform"]
-    GH["GitHub: org contribo-id"]
+    GH["GitHub: repositori project di katalog"]
     MAIL["Email developer@contribo.id"]
     MON["Monitoring eksternal"]
 
@@ -60,7 +60,7 @@ flowchart TB
     end
 
     subgraph GHX["GitHub"]
-        OAUTH["OAuth App<br/>login"]
+        OAUTH["OAuth App<br/>login user"]
         APP["GitHub App<br/>webhook + token instalasi"]
         REST["REST / GraphQL API"]
         GHA["GitHub Actions"]
@@ -68,7 +68,8 @@ flowchart TB
 
     U -->|"HTTPS aset statis"| WEB
     U -->|"HTTPS JSON + cookie Sanctum"| API
-    U -->|"redirect login"| OAUTH
+    U -->|"redirect login user"| OAUTH
+    U -->|"email/password admin"| API
     OAUTH -->|"callback code"| API
     APP -->|"POST webhook bertanda tangan"| API
     API --> DB
@@ -115,10 +116,24 @@ sequenceDiagram
 
 | Komponen | Fungsi | Izin |
 |---|---|---|
-| **OAuth App** (Socialite) | Login saja | `read:user`, `user:email` |
-| **GitHub App** (diinstal di org) | Webhook, sinkronisasi, redelivery | Repository: Metadata (read), Issues (read), Pull requests (read). Organization: Members (read) |
+| **OAuth App** (Socialite) | Login user biasa | `read:user`, `user:email` |
+| **Laravel Auth** | Login admin memakai email dan password yang di-hash (admin tidak perlu akun GitHub); sesi memakai cookie Sanctum | Tidak ada credential yang dikirim ke layanan pihak ketiga |
+| **GitHub App** (dipasang di organisasi contribo-id) | Webhook, sinkronisasi, redelivery | Repository: Metadata (read), Issues (read), Pull requests (read). Organization: Members (read) |
 
-Token OAuth pengguna **tidak disimpan**. Semua sinkronisasi memakai token instalasi GitHub App (berumur 1 jam, di-cache 50 menit).
+Token OAuth pengguna **tidak disimpan**. Password admin disimpan sebagai hash Laravel dan hanya dapat diatur lewat prompt tersembunyi Artisan (`contribo:create-admin`, `contribo:set-admin-password`).
+
+Hanya admin yang boleh membuat project (`POST /admin/projects`); user biasa mengusulkan lewat `project-proposals`. Di hosting tanpa SSH, **admin pertama dibuat lewat phpMyAdmin**: buat hash di komputer sendiri (password diketik sendiri, jangan dikirim ke siapa pun), lalu sisipkan satu baris.
+
+```bash
+docker compose exec app php -r "echo password_hash(readline('Password: '), PASSWORD_BCRYPT, ['cost' => 12]), PHP_EOL;"
+```
+
+```sql
+INSERT INTO users (name, email, role, password, areas, consented_at, created_at, updated_at)
+VALUES ('Admin Contribo', 'admin@contoh.id', 'admin', 'HASH_DARI_LANGKAH_DI_ATAS', '["web"]', NOW(), NOW(), NOW());
+```
+
+Migrasi `allow_admin_accounts_without_github` harus sudah berjalan (kolom `github_id` dan `github_login` boleh kosong). Sinkronisasi memakai token installation GitHub App yang diatur lewat `GITHUB_APP_INSTALLATION_ID` (berumur 1 jam, di-cache 50 menit).
 
 Event yang dilanggan: `pull_request`, `pull_request_review`, `issues`, `repository`. Jangan melanggan `push` atau `*`.
 
@@ -323,6 +338,7 @@ APP_DEBUG=false
 APP_KEY=
 APP_URL=https://api.contribo.id
 FRONTEND_URL=https://contribo.id
+FRONTEND_REDIRECT_URLS=https://contribo.id,http://localhost:5173
 APP_TIMEZONE=UTC
 
 DB_CONNECTION=mysql
@@ -369,6 +385,8 @@ SENTRY_TRACES_SAMPLE_RATE=0
 ALERT_DISCORD_WEBHOOK_URL=
 ACCOUNT_HOME=/home/CPANEL_USER
 ```
+
+`FRONTEND_REDIRECT_URLS` adalah allowlist origin frontend. Backend menambahkan host/port dari daftar ini ke domain stateful Sanctum dan CORS. Untuk origin localhost yang di-allowlist, cookie sesi memakai `SameSite=None` agar request lintas situs bisa membawa sesi; `SESSION_SECURE_COOKIE=true` wajib di production. Browser yang memblokir third-party cookies tetap dapat membatasi login dari localhost.
 
 Pemetaan ke config (wajib, karena `env()` di luar file config bernilai `null` setelah `config:cache`):
 

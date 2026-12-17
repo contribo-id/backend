@@ -19,13 +19,44 @@ class GitHubClient
      * @param  bool  $critical  false untuk backfill dan data pelengkap; ditahan lebih dulu saat kuota menipis
      * @param  bool  $cache  false agar isi respons (misalnya patch kode) tidak ikut disimpan
      */
-    public function get(string $path, array $query = [], bool $critical = true, bool $cache = true): array
+    public function get(
+        string $path,
+        array $query = [],
+        bool $critical = true,
+        bool $cache = true,
+        ?int $installationId = null,
+    ): array
     {
-        $this->guardBudget($critical);
+        $defaultInstallationId = config('services.github_app.installation_id');
+        if ($installationId === null || ($defaultInstallationId && $installationId === (int) $defaultInstallationId)) {
+            $token = $this->token();
+            $scope = 'default';
+        } else {
+            $token = $this->installationToken($installationId);
+            $scope = "installation:{$installationId}";
+        }
 
-        $key = 'github:etag:'.sha1($path.'?'.http_build_query($query));
+        return $this->request($path, $query, $critical, $cache, $token, $scope);
+    }
+
+    /** Read public GitHub data without limiting access to the configured app installation. */
+    public function getPublic(string $path, array $query = [], bool $critical = true, bool $cache = true): array
+    {
+        return $this->request($path, $query, $critical, $cache, null, 'public');
+    }
+
+    private function request(
+        string $path,
+        array $query,
+        bool $critical,
+        bool $cache,
+        ?string $token,
+        string $scope,
+    ): array {
+        $this->guardBudget($critical, $scope);
+
+        $key = 'github:etag:'.sha1($scope.':'.$path.'?'.http_build_query($query));
         $cached = $cache ? Cache::get($key) : null;
-        $token = $this->token();
 
         $request = Http::baseUrl('https://api.github.com')->timeout(10)->withHeaders(array_filter([
             'Accept' => 'application/vnd.github+json',
@@ -35,7 +66,7 @@ class GitHubClient
         ]));
 
         $response = ($token ? $request->withToken($token) : $request)->get($path, $query);
-        $this->trackBudget($response);
+        $this->trackBudget($response, $scope);
 
         // 304 tidak mengurangi kuota; pakai salinan sebelumnya.
         if ($response->status() === 304) {
@@ -65,25 +96,27 @@ class GitHubClient
      * Ambang docs/02 §5.1 dinyatakan sebagai porsi limit: pada 5.000/jam berarti
      * non-kritis berhenti di sisa 1.000 dan semuanya di sisa 200.
      */
-    private function guardBudget(bool $critical): void
+    private function guardBudget(bool $critical, string $scope): void
     {
         // Limit berbeda per kredensial (anonim 60/jam), jadi tidak ditebak sebelum GitHub menyebutnya.
-        $limit = Cache::get('github:limit');
-        $exhausted = $limit !== null && Cache::get('github:remaining', $limit) <= (int) ceil($limit * ($critical ? 0.04 : 0.2));
+        $prefix = "github:{$scope}:";
+        $limit = Cache::get($prefix.'limit');
+        $exhausted = $limit !== null && Cache::get($prefix.'remaining', $limit) <= (int) ceil($limit * ($critical ? 0.04 : 0.2));
 
-        if (Cache::has('github:blocked') || $exhausted) {
+        if (Cache::has($prefix.'blocked') || $exhausted) {
             throw new RateBudgetExceeded('Kuota GitHub API dihemat, coba lagi setelah reset.');
         }
     }
 
-    private function trackBudget(Response $response): void
+    private function trackBudget(Response $response, string $scope): void
     {
+        $prefix = "github:{$scope}:";
         if ($response->header('x-ratelimit-remaining') !== '') {
             $reset = max(60, (int) $response->header('x-ratelimit-reset') - time());
-            Cache::put('github:remaining', (int) $response->header('x-ratelimit-remaining'), $reset);
+            Cache::put($prefix.'remaining', (int) $response->header('x-ratelimit-remaining'), $reset);
 
             if ($response->header('x-ratelimit-limit') !== '') {
-                Cache::put('github:limit', (int) $response->header('x-ratelimit-limit'), $reset);
+                Cache::put($prefix.'limit', (int) $response->header('x-ratelimit-limit'), $reset);
             }
         }
 
@@ -92,17 +125,17 @@ class GitHubClient
 
         if (! $limited) {
             if ($response->successful()) {
-                Cache::forget('github:strikes');
+                Cache::forget($prefix.'strikes');
             }
 
             return;
         }
 
         // Tanpa retry-after: mulai 60 detik lalu berlipat, paling lama satu jam.
-        $strikes = (int) Cache::get('github:strikes', 0);
+        $strikes = (int) Cache::get($prefix.'strikes', 0);
         $wait = (int) $response->header('retry-after') ?: min(3600, 60 * 2 ** $strikes);
-        Cache::put('github:strikes', $strikes + 1, 7200);
-        Cache::put('github:blocked', true, max(60, $wait));
+        Cache::put($prefix.'strikes', $strikes + 1, 7200);
+        Cache::put($prefix.'blocked', true, max(60, $wait));
     }
 
     private function token(): ?string
@@ -113,25 +146,40 @@ class GitHubClient
             return $config['token'] ?: null;
         }
 
+        return $this->installationToken((int) $config['installation_id']);
+    }
+
+    private function installationToken(int $installationId): string
+    {
+        $config = config('services.github_app');
+        if (! $config['app_id'] || ! $config['private_key_path']) {
+            throw new RuntimeException('GitHub App belum dikonfigurasi untuk instalasi repo.');
+        }
+
         // Token instalasi berlaku 60 menit.
-        return Cache::remember('github:installation-token', 3000, fn () => Http::withToken($this->appJwt())
+        return Cache::remember("github:installation-token:{$installationId}", 3000, fn () => Http::withToken($this->appJwt())
             ->withHeaders(['Accept' => 'application/vnd.github+json', 'User-Agent' => 'contribo-api'])
-            ->post("https://api.github.com/app/installations/{$config['installation_id']}/access_tokens")
+            ->post("https://api.github.com/app/installations/{$installationId}/access_tokens")
             ->throw()
             ->json('token'));
     }
 
     private function appJwt(): string
     {
+        $config = config('services.github_app');
+        if (! $config['app_id'] || ! $config['private_key_path'] || ! is_file($config['private_key_path'])) {
+            throw new RuntimeException('GitHub App belum dikonfigurasi dengan private key yang dapat dibaca.');
+        }
+
         $encode = fn (string $value) => rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
         $payload = $encode(json_encode(['alg' => 'RS256', 'typ' => 'JWT'])).'.'.$encode(json_encode([
             'iat' => time() - 60,
             'exp' => time() + 540,
-            'iss' => (string) config('services.github_app.app_id'),
+            'iss' => (string) $config['app_id'],
         ]));
 
-        $key = file_get_contents(config('services.github_app.private_key_path'));
-        if (! openssl_sign($payload, $signature, $key, OPENSSL_ALGO_SHA256)) {
+        $key = file_get_contents($config['private_key_path']);
+        if (! is_string($key) || ! openssl_sign($payload, $signature, $key, OPENSSL_ALGO_SHA256)) {
             throw new RuntimeException('Private key GitHub App tidak bisa dipakai.');
         }
 

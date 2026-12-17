@@ -2,17 +2,21 @@
 
 use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureAdmin;
+use App\Http\Middleware\EnsureAdminPasswordSession;
+use App\Http\Middleware\EnsureLocalFrontendRequestsAreStateful;
 use App\Http\Middleware\EnsureOnboarded;
 use App\Http\Middleware\EnsureProjectActive;
+use App\Http\Middleware\SetLocalFrontendSessionCookiePolicy;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful as SanctumEnsureFrontendRequestsAreStateful;
 use Symfony\Component\HttpFoundation\Response;
 
-return Application::configure(basePath: dirname(__DIR__))
+$app = Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
@@ -22,10 +26,17 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(SecurityHeaders::class);
+        $middleware->prependToGroup('web', SetLocalFrontendSessionCookiePolicy::class);
         $middleware->statefulApi();
+        $middleware->replaceInGroup(
+            'api',
+            SanctumEnsureFrontendRequestsAreStateful::class,
+            EnsureLocalFrontendRequestsAreStateful::class,
+        );
         $middleware->throttleApi('api');
         $middleware->alias([
             'account.active' => EnsureAccountActive::class,
+            'admin.password' => EnsureAdminPasswordSession::class,
             'admin' => EnsureAdmin::class,
             'onboarded' => EnsureOnboarded::class,
             'project.active' => EnsureProjectActive::class,
@@ -56,3 +67,26 @@ return Application::configure(basePath: dirname(__DIR__))
             return $response->setData($data);
         });
     })->create();
+
+$app->booted(function (): void {
+    $frontendDomains = array_filter(array_map(static function (string $url): ?string {
+        $host = parse_url($url, PHP_URL_HOST);
+
+        if (! is_string($host)) {
+            return null;
+        }
+
+        $port = parse_url($url, PHP_URL_PORT);
+
+        return $host.($port ? ":{$port}" : '');
+    }, config('contribo.frontend_redirect_urls', [])));
+
+    config([
+        'sanctum.stateful' => array_values(array_unique(array_merge(
+            config('sanctum.stateful', []),
+            $frontendDomains,
+        ))),
+    ]);
+});
+
+return $app;

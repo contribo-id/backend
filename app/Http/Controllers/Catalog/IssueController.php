@@ -5,37 +5,10 @@ namespace App\Http\Controllers\Catalog;
 use App\Http\Resources\IssueResource;
 use App\Models\Issue;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /** Kumpulan issue lintas project, termasuk daftar good first issue untuk pemula. */
 class IssueController
 {
-    public function index(Request $request)
-    {
-        $filters = $request->validate([
-            'category' => ['nullable', Rule::in(config('contribo.categories'))],
-            'difficulty' => ['nullable', Rule::in(config('contribo.levels'))],
-            'tag' => ['nullable', 'string', 'max:40'],
-            'q' => ['nullable', 'string', 'max:100'],
-            'good_first_issue' => ['nullable', 'boolean'],
-            'available' => ['nullable', 'boolean'],
-            'per_page' => ['nullable', 'integer', 'min:1', 'max:50'],
-        ]);
-
-        $issues = $this->visible()
-            ->where('state', 'open')
-            ->when($filters['difficulty'] ?? null, fn ($q, $v) => $q->where('difficulty', $v))
-            ->when($request->boolean('good_first_issue'), fn ($q) => $q->where('is_good_first', true))
-            ->when($request->boolean('available', true), fn ($q) => $q->whereDoesntHave('claims', fn ($c) => $c->where('status', 'active')))
-            ->when($filters['category'] ?? null, fn ($q, $v) => $this->whereArea($q, [$v]))
-            ->when($filters['tag'] ?? null, fn ($q, $v) => $q->whereHas('project.tags', fn ($t) => $t->where('name', mb_strtolower($v))))
-            ->when($filters['q'] ?? null, fn ($q, $v) => $q->where('title', 'like', '%'.addcslashes($v, '%_\\').'%'))
-            ->orderByDesc('github_updated_at')
-            ->paginate($filters['per_page'] ?? 20)->withQueryString();
-
-        return IssueResource::collection($issues);
-    }
-
     /**
      * Pencocokan deterministik (docs/03 §2.4): bidang pengguna, level paling tinggi satu tingkat
      * di atasnya, terbuka, dan belum diklaim. Issue tanpa level tidak direkomendasikan.

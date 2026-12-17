@@ -22,6 +22,7 @@ class GitHubWebhookTest extends TestCase
     {
         parent::setUp();
         config(['services.github_app.webhook_secret' => 'test-secret']);
+        config(['services.github_app.installation_id' => 123]);
         // PR yang di-merge memicu pembacaan daftar file; jangan sampai menyentuh GitHub asli.
         Http::fake(['api.github.com/*' => Http::response([])]);
         $this->project = Project::factory()->create(['github_repo_id' => 999]);
@@ -29,7 +30,7 @@ class GitHubWebhookTest extends TestCase
 
     private function send(array $payload, string $event = 'pull_request', ?string $guid = null, string $secret = 'test-secret'): TestResponse
     {
-        $body = json_encode([...$payload, 'repository' => ['id' => 999, 'full_name' => $this->project->full_name]]);
+        $body = json_encode(['installation' => ['id' => 123], ...$payload, 'repository' => ['id' => 999, 'full_name' => $this->project->full_name]]);
 
         return $this->call('POST', '/api/v1/webhooks/github', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
@@ -201,6 +202,18 @@ class GitHubWebhookTest extends TestCase
 
         $this->send(['action' => 'opened', 'pull_request' => $this->pr()])->assertStatus(202);
 
+        $this->assertSame('ignored', WebhookDelivery::sole()->status);
+    }
+
+    public function test_event_dari_installation_lain_diabaikan(): void
+    {
+        $this->send([
+            'installation' => ['id' => 456],
+            'action' => 'opened',
+            'pull_request' => $this->pr(),
+        ])->assertStatus(202);
+
+        $this->assertSame(0, PullRequest::count());
         $this->assertSame('ignored', WebhookDelivery::sole()->status);
     }
 }

@@ -280,73 +280,6 @@
           "response": []
         },
         {
-          "name": "Daftar issue",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
-                  "if (pm.response.code === 200) {",
-                  "    const issue_id = pm.response.json().data[0]?.id;",
-                  "    if (issue_id !== undefined && issue_id !== null) pm.environment.set('issue_id', issue_id);",
-                  "}"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{base_url}}/api/v1/issues",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "issues"
-              ],
-              "query": [
-                {
-                  "key": "category",
-                  "value": "web",
-                  "description": "",
-                  "disabled": true
-                },
-                {
-                  "key": "difficulty",
-                  "value": "beginner",
-                  "description": "",
-                  "disabled": true
-                },
-                {
-                  "key": "good_first_issue",
-                  "value": "1",
-                  "description": "",
-                  "disabled": true
-                },
-                {
-                  "key": "available",
-                  "value": "0",
-                  "description": "0 = tampilkan juga yang sudah diklaim",
-                  "disabled": true
-                },
-                {
-                  "key": "page",
-                  "value": "1",
-                  "description": "Halaman",
-                  "disabled": true
-                }
-              ]
-            },
-            "description": "Menyimpan `issue_id` dari baris pertama."
-          },
-          "response": []
-        },
-        {
           "name": "Issue sebuah project",
           "event": [
             {
@@ -2148,8 +2081,54 @@
     },
     {
       "name": "08 - Admin",
-      "description": "Butuh akun admin: `docker compose exec app php artisan contribo:make-admin <username>`.",
+      "description": "Butuh akun admin: jalankan `contribo:create-admin <email>` (lokal) atau `contribo:set-admin-password <email>` untuk admin yang sudah ada.",
       "item": [
+        {
+          "name": "Login admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/admin/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "login"
+              ]
+            },
+            "description": "Setelah meminta `GET /sanctum/csrf-cookie`, isi `username` dengan username GitHub admin dan `password` dari environment lokal. Tidak perlu login GitHub untuk akun admin.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{admin_email}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
         {
           "name": "Semua project",
           "event": [

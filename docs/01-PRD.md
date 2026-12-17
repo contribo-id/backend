@@ -8,7 +8,7 @@
 
 ## 1. Ringkasan
 
-contribo.id adalah platform tempat mahasiswa Indonesia mengerjakan issue nyata di repositori open-source `github.com/contribo-id`, lalu mendapatkan **portofolio terverifikasi**: bukti publik bahwa sebuah pull request (PR) benar-benar di-merge dan dinyatakan bermakna oleh maintainer.
+contribo.id adalah platform tempat mahasiswa Indonesia mengerjakan issue nyata di repositori open-source yang terdaftar di katalog, lalu mendapatkan **portofolio terverifikasi**: bukti publik bahwa sebuah pull request (PR) benar-benar di-merge dan dinyatakan bermakna oleh maintainer.
 
 Lima bidang: **Web**, **Mobile**, **UI/UX Design**, **Data Science & AI**, **DevOps & Cloud**.
 
@@ -89,7 +89,7 @@ Alternatif: tidak ada PR dalam 7 hari → pengingat di hari ke-5, klaim dilepas 
 
 | ID | Fitur | Kriteria penerimaan |
 |---|---|---|
-| F1 | Login GitHub (Socialite + Sanctum cookie) | Login ≤3 klik; token OAuth pengguna tidak disimpan |
+| F1 | Login user dengan GitHub dan login admin dengan username/password (Sanctum cookie) | User memakai OAuth GitHub; admin memakai autentikasi sesi Laravel dan password yang di-hash |
 | F2 | Onboarding bidang & level | Bisa diubah kapan saja |
 | F3 | Katalog proyek & issue | Filter bidang, level, status; paginasi; p95 <300 ms |
 | F4 | Klaim issue | Maks. 2 aktif per pengguna; kedaluwarsa 7 hari |
@@ -97,7 +97,8 @@ Alternatif: tidak ada PR dalam 7 hari → pengingat di hari ke-5, klaim dilepas 
 | F6 | Verifikasi PR oleh maintainer | Aturan di [dokumen 03](03-EVAL-SUITE-AND-GUARDRAILS.md#2-portfolio--matching-quality-evals) |
 | F7 | Profil portofolio publik | Bisa diakses tanpa login; opt-out tersedia |
 | F8 | Dashboard maintainer | Daftar PR menunggu review dengan umur |
-| F9 | Panel admin minimal | Setujui proyek, tetapkan maintainer, suspend pengguna |
+| F9 | Panel admin minimal | Pantau jumlah dan status pengguna, kelola proyek dan maintainer, suspend pengguna; role global hanya user/admin dan hak maintainer berlaku per project |
+| F19 | Pendaftaran project open-source oleh user | User onboarded mendaftarkan repo GitHub publik miliknya; project langsung tampil dan pengirim menjadi maintainer. Sinkronisasi issue/PR aktif setelah GitHub App dipasang pada repo |
 | F10 | Notifikasi email terbatas | Hanya pengingat klaim dan digest maintainer, dengan batas harian |
 | F12 | Metadata & pencarian project | Kategori, tingkat kesulitan, tech stack, estimasi jam, good first issue |
 | F13 | Panduan, kanal chat, dan info mentor per project | Checklist per pengguna; Discord/Slack/Matrix; jam mentoring dan office hours |
@@ -112,7 +113,6 @@ Alternatif: tidak ada PR dalam 7 hari → pengingat di hari ke-5, klaim dilepas 
 
 | Fitur | Alasan ditunda |
 |---|---|
-| Repositori di luar org `contribo-id` | Memperluas permukaan keamanan dan moderasi |
 | Chat real-time internal | Pakai Discord, Slack, atau Matrix |
 | Leaderboard dan poin | Mendorong spam (badge sederhana tetap ada) |
 | Rekomendasi atau review berbasis AI | Biaya per request; matching MVP berbasis filter |

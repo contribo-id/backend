@@ -38,7 +38,7 @@ Header `Accept`, `Origin`, dan token CSRF diisi otomatis oleh script collection.
 
 ## 3. Login
 
-Login GitHub tidak bisa dilakukan dari Postman, jadi sesinya disalin dari browser.
+Login GitHub user tidak bisa dilakukan dari Postman, jadi sesinya disalin dari browser. Login admin bisa memakai request **08 - Admin → Login admin** setelah admin diberi password melalui prompt Artisan.
 
 1. Di Chrome atau Edge, buka <http://localhost:8000/auth/github/redirect> lalu login. Halaman `localhost:5173` yang gagal dimuat itu normal (frontend belum jalan).
 2. Buka <http://localhost:8000/up>, tekan `F12` → **Application** → **Cookies** → `http://localhost:8000`.
@@ -53,6 +53,8 @@ XSRF-TOKEN=NILAI_DARI_BROWSER; Path=/;
 ```
 
 Cookie sesi **setara password**. Jangan dibagikan atau di-screenshot. Bila mulai muncul `401`, ulangi langkah ini.
+
+Untuk login admin melalui Postman, jalankan `GET /sanctum/csrf-cookie`, isi `admin_email` dan `admin_password` di environment lokal, lalu kirim request **08 - Admin → Login admin**. Jangan menyimpan password langsung di collection.
 
 ## 4. Coba pertama kali
 
@@ -74,7 +76,7 @@ Yang perlu disiapkan lebih dulu:
 
 | Bagian | Syarat |
 |---|---|
-| Admin | `docker compose exec app php artisan contribo:make-admin <username>` |
+| Admin | `docker compose exec app php artisan contribo:make-admin <username>`, lalu `docker compose exec app php artisan contribo:set-admin-password <username>` |
 | Maintainer dan Kanban | Jadikan dirimu maintainer lewat **08 - Admin → Tetapkan maintainer** |
 | Verifikasi PR | Ada PR yang sudah merged di project |
 | Testimoni | Isi `other_username` di environment; perlu pengguna kedua |

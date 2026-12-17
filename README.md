@@ -79,7 +79,10 @@ docker compose exec app php artisan db:seed
 
 ```powershell
 docker compose exec app php artisan contribo:make-admin username
+docker compose exec app php artisan contribo:set-admin-password username
 ```
+
+Password dimasukkan lewat prompt tersembunyi; admin login di `/admin/login` memakai username GitHub dan password. Akun user biasa tetap masuk dengan GitHub OAuth.
 
 5. Daftarkan project lewat `POST /api/v1/admin/projects`, tetapkan maintainer, lalu aktifkan ([docs/05](docs/05-API-CONTRACT.md)).
 6. Ambil issue dan PR dari GitHub:
